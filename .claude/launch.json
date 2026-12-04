@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "organiser", "runtimeExecutable": "npx", "runtimeArgs": ["-y", "http-server", "www", "-p", "5190", "-c-1"], "port": 5190 }
+  ]
+}

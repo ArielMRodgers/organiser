@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Organiser</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header>
+  <h1 id="title" title="Click to rename">Organiser</h1>
+  <div id="status"><span class="dot" id="dot"></span><span id="statusText"></span><button class="btn small" id="reconnect" hidden>Reconnect</button></div>
+  <div class="actions">
+    <button class="btn" id="openFile" hidden>Open data file</button>
+    <button class="btn" id="newFile" hidden>New data file</button>
+    <button class="btn" id="importBtn">Import</button>
+    <button class="btn" id="exportBtn">Export</button>
+  </div>
+</header>
+
+<main>
+  <aside id="side">
+    <button class="btn" id="catToggle" type="button">Tags<span id="catCount"></span></button>
+    <div class="sidebody">
+      <div class="sidehead"><h2>Tags</h2><button class="btn small" id="manageTags" type="button">Manage</button></div>
+      <div id="tagList"></div>
+    </div>
+  </aside>
+
+  <section>
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="Search titles, notes and tags" aria-label="Search">
+      <select id="sort" aria-label="Sort">
+        <option value="az">A to Z</option>
+        <option value="new">Newest first</option>
+        <option value="old">Oldest first</option>
+      </select>
+      <button class="btn primary" id="addBtn" type="button">Add item</button>
+    </div>
+    <div id="filters" hidden></div>
+    <p id="count"></p>
+    <div id="list"></div>
+  </section>
+</main>
+
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<dialog id="editDlg">
+  <form id="editForm">
+    <h2 id="editHead">New item</h2>
+    <label>Title<input type="text" id="fTitle" required autocomplete="off"></label>
+    <label>Notes<textarea id="fNotes"></textarea></label>
+    <label>Tags
+      <input type="text" id="fTag" list="tagSuggest" autocomplete="off" placeholder="Type a tag, press Enter or comma to add">
+    </label>
+    <datalist id="tagSuggest"></datalist>
+    <div class="chips" id="editTags"></div>
+    <div>
+      <div class="picshead"><strong>Pictures</strong>
+        <button type="button" class="btn small" id="addPics">Add pictures</button>
+        <input type="file" id="picFile" accept="image/*" multiple hidden>
+      </div>
+      <div class="thumbs" id="editPics"></div>
+      <p class="hint" id="picMsg"></p>
+    </div>
+    <div class="row">
+      <button type="button" class="btn danger" id="delBtn">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="cancelBtn">Cancel</button>
+      <button type="button" class="btn" id="againBtn">Save and add another</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="tagsDlg">
+  <div class="box">
+    <h2>Manage tags</h2>
+    <div>
+      <div class="picshead"><strong>Colours</strong><button class="btn small" id="newColor" type="button">New colour</button></div>
+      <p class="hint">Tags are grouped by colour in the order shown here.</p>
+      <div class="colorlist" id="colorList"></div>
+    </div>
+    <div id="tagMgr"></div>
+    <div class="row"><button class="btn primary" id="tagsDone" type="button">Done</button></div>
+  </div>
+</dialog>
+
+<dialog id="importDlg">
+  <div class="box">
+    <h2>Import data</h2>
+    <p id="importMsg"></p>
+    <div class="row">
+      <button class="btn" id="impCancel" type="button">Cancel</button>
+      <button class="btn danger" id="impReplace" type="button">Replace everything</button>
+      <button class="btn primary" id="impMerge" type="button">Merge</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="colorDlg">
+  <form id="colorForm">
+    <h2>New colour</h2>
+    <div class="cpreview"><span id="cpSwatch"></span><span id="cpChip" class="chip coloured">Sample tag</span></div>
+    <label>Name<input type="text" id="cpName" required autocomplete="off"></label>
+    <div>
+      <strong>Palette</strong>
+      <div class="palette" id="cpPalette"></div>
+    </div>
+    <div>
+      <label>Red<span class="rgbrow"><input type="range" id="cpR" min="0" max="255"><input type="number" id="cpRn" min="0" max="255" inputmode="numeric"></span></label>
+      <label>Green<span class="rgbrow"><input type="range" id="cpG" min="0" max="255"><input type="number" id="cpGn" min="0" max="255" inputmode="numeric"></span></label>
+      <label>Blue<span class="rgbrow"><input type="range" id="cpB" min="0" max="255"><input type="number" id="cpBn" min="0" max="255" inputmode="numeric"></span></label>
+    </div>
+    <label>Hex<input type="text" id="cpHex" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#RRGGBB"></label>
+    <div class="row">
+      <button type="button" class="btn" id="cpCancel">Cancel</button>
+      <button type="submit" class="btn primary">Add colour</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lightbox" aria-label="Picture viewer">
+  <div id="lbStage">
+    <button class="lbbtn" id="lbClose" type="button" aria-label="Close">&times;</button>
+    <button class="lbbtn lbnav prev" id="lbPrev" type="button" aria-label="Previous picture">&lsaquo;</button>
+    <img id="lbImg" alt="">
+    <button class="lbbtn lbnav next" id="lbNext" type="button" aria-label="Next picture">&rsaquo;</button>
+    <p id="lbCount"></p>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
