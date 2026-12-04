@@ -5,9 +5,11 @@ const MAIN = 'library.json', TMP = 'library.tmp.json', BAK = 'library.bak.json';
 export function createFileStore(fs){
   return {
     async load(){
-      for (const [name, source] of [[MAIN, 'main'], [TMP, 'tmp'], [BAK, 'bak']]){
-        const text = await fs.read(name).catch(() => null);
-        const data = text != null ? parse(text) : null;
+      const names = await fs.list();
+      // A tmp that parses is a finished write whose final rename was interrupted, so it is newer than main.
+      for (const [name, source] of [[TMP, 'tmp'], [MAIN, 'main'], [BAK, 'bak']]){
+        if (!names.includes(name)) continue;
+        const data = parse(await fs.read(name));
         if (data) return {data, source};
       }
       return null;
@@ -15,8 +17,9 @@ export function createFileStore(fs){
     async save(text){
       // Write the new copy in full before touching the old one, so a crash at any point leaves a readable file.
       await fs.write(TMP, text);
-      await fs.remove(BAK);
-      if (await fs.read(MAIN) != null) await fs.rename(MAIN, BAK);
+      const names = await fs.list();
+      if (names.includes(BAK)) await fs.remove(BAK);
+      if (names.includes(MAIN)) await fs.rename(MAIN, BAK);
       await fs.rename(TMP, MAIN);
     }
   };

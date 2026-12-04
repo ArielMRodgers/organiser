@@ -124,3 +124,32 @@ test('saver reports error then recovers', async () => {
   await saver.flush();
   assert.deepEqual(states, ['saving', 'error:disk full', 'saving', 'saved']);
 });
+
+test('load prefers a complete tmp over main (interrupted save is newer)', async () => {
+  const store = createFileStore(memoryFs({ 'library.json': doc('OLD'), 'library.tmp.json': doc('NEW') }));
+  const r = await store.load();
+  assert.equal(r.source, 'tmp');
+  assert.equal(r.data.title, 'NEW');
+});
+
+test('load skips a half-written tmp', async () => {
+  const store = createFileStore(memoryFs({ 'library.json': doc('MAIN'), 'library.tmp.json': '{"items":[' }));
+  assert.equal((await store.load()).data.title, 'MAIN');
+});
+
+test('load rejects when an existing file cannot be read, instead of opening an older copy', async () => {
+  const fs = memoryFs({ 'library.json': doc('MAIN'), 'library.bak.json': doc('BAK') });
+  fs.failNext('read');
+  await assert.rejects(createFileStore(fs).load(), /read failed/);
+});
+
+test('save never reads the library and only touches files that exist', async () => {
+  const fs = memoryFs();
+  const store = createFileStore(fs);
+  await store.save(doc('A'));
+  await store.save(doc('B'));
+  await store.save(doc('C'));
+  assert.equal(fs.calls.includes('read'), false);
+  assert.equal(JSON.parse(fs.files['library.json']).title, 'C');
+  assert.equal(JSON.parse(fs.files['library.bak.json']).title, 'B');
+});

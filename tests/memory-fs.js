@@ -1,17 +1,16 @@
 export function memoryFs(initial = {}){
   const files = {...initial};
   const failing = new Set();
-  const guard = op => { if (failing.has(op)){ failing.delete(op); throw new Error(op + ' failed'); } };
+  const calls = [];
+  const guard = op => { calls.push(op); if (failing.has(op)){ failing.delete(op); throw new Error(op + ' failed'); } };
+  const need = name => { if (!(name in files)) throw new Error('missing ' + name); };
   return {
-    files,
+    files, calls,
     failNext(op){ failing.add(op); },
-    async read(name){ guard('read'); return name in files ? files[name] : null; },
+    async list(){ guard('list'); return Object.keys(files); },
+    async read(name){ guard('read'); need(name); return files[name]; },
     async write(name, text){ guard('write'); files[name] = text; },
-    async rename(from, to){
-      guard('rename');
-      if (!(from in files)) throw new Error('missing ' + from);
-      files[to] = files[from]; delete files[from];
-    },
-    async remove(name){ guard('remove'); delete files[name]; }
+    async rename(from, to){ guard('rename'); need(from); files[to] = files[from]; delete files[from]; },
+    async remove(name){ guard('remove'); need(name); delete files[name]; }
   };
 }

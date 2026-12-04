@@ -27,13 +27,17 @@ async function kv(mode, fn){
 }
 
 function idbFs(){
-  const read = async name => { const v = await kv('readonly', s => s.get(name)); return typeof v === 'string' ? v : null; };
+  const read = async name => {
+    const v = await kv('readonly', s => s.get(name));
+    if (typeof v !== 'string') throw new Error('missing ' + name);
+    return v;
+  };
   return {
+    list: () => kv('readonly', s => s.getAllKeys()),
     read,
     write: (name, text) => kv('readwrite', s => s.put(text, name)),
     async rename(from, to){
       const text = await read(from);
-      if (text == null) throw new Error('missing ' + from);
       await kv('readwrite', s => s.put(text, to));
       await kv('readwrite', s => s.delete(from));
     },
@@ -43,7 +47,8 @@ function idbFs(){
 
 // Earlier versions of the page kept the whole data object under 'data' (or in localStorage); carry it over once.
 async function migrateLegacy(fs){
-  for (const name of ['library.json', 'library.tmp.json', 'library.bak.json']) if (await fs.read(name) != null) return;
+  const names = await fs.list();
+  if (['library.json', 'library.tmp.json', 'library.bak.json'].some(n => names.includes(n))) return;
   let legacy = null;
   try { legacy = normalize(await kv('readonly', s => s.get('data'))); } catch(e){}
   if (!legacy){ try { legacy = parse(localStorage.getItem(LEGACY_LS_KEY)); } catch(e){} }
@@ -69,22 +74,15 @@ function browserPlatform(){
   };
 }
 
-const missing = e => /does not exist/i.test(e && e.message || '');
-
 function nativePlatform(cap){
   const {Filesystem, Share, App} = cap.Plugins;
   const opts = path => ({path, directory:'DATA'});
   const fs = {
-    async read(name){
-      try { return (await Filesystem.readFile({...opts(name), encoding:'utf8'})).data; }
-      catch(e){ if (missing(e)) return null; throw e; }
-    },
+    list: async () => (await Filesystem.readdir({path:'', directory:'DATA'})).files.map(f => typeof f === 'string' ? f : f.name),
+    read: async name => (await Filesystem.readFile({...opts(name), encoding:'utf8'})).data,
     write: (name, text) => Filesystem.writeFile({...opts(name), data:text, encoding:'utf8'}),
     rename: (from, to) => Filesystem.rename({from, to, directory:'DATA', toDirectory:'DATA'}),
-    async remove(name){
-      try { await Filesystem.deleteFile(opts(name)); }
-      catch(e){ if (!missing(e)) throw e; }
-    }
+    remove: name => Filesystem.deleteFile(opts(name))
   };
   return {
     native: true,

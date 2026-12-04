@@ -6,7 +6,13 @@ const platform = await initPlatform();
 
 let data = {app:'organiser', version:1, title:'Organiser', items:[], colors:DEFAULT_COLORS.map(c => ({...c})), tagColors:{}};
 let sel = new Set(), matchAll = true, query = '', sortBy = 'az';
-let editing = null, pendingImport = null, firstRun = false;
+let editing = null, pendingImport = null;
+
+// Load before any handler is wired: an edit made against the empty default would otherwise be saved over the real library.
+let loaded = null, loadError = null;
+try { loaded = await platform.store.load(); } catch(e){ loadError = e; }
+const firstRun = !loaded && !loadError;
+if (loaded) data = loaded.data;
 
 /* ---------- small helpers ---------- */
 function h(tag, props = {}, ...kids){
@@ -54,7 +60,8 @@ saver.onStatus((state, err) => {
   else if (state === 'error') setStatus('warn', "Couldn't save: " + (err && err.message || 'unknown error'));
 });
 function changed(){
-  saver.schedule(data);
+  // Never overwrite a library that exists but could not be read.
+  if (!loadError) saver.schedule(data);
   render();
 }
 platform.onPause(() => saver.flush());
@@ -466,9 +473,7 @@ platform.onBack(async () => {
   else { await saver.flush(); platform.exit(); }
 });
 
-const loaded = await platform.store.load();
-firstRun = !loaded;
-if (loaded) data = loaded.data;
 render();
-if (!loaded) setStatus('', 'Nothing saved yet');
+if (loadError) setStatus('warn', "Couldn't open your library (" + loadError.message + "). Changes won't be saved. Close and reopen the app.");
+else if (!loaded) setStatus('', 'Nothing saved yet');
 else setStatus('ok', loaded.source === 'main' ? 'All changes saved' : 'Opened from backup copy');
