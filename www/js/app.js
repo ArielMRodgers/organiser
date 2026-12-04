@@ -1,12 +1,12 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, normalize, parse, mergeData} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './data.js';
+import {createSaver} from './storage.js';
+import {initPlatform} from './platform.js';
 const $ = s => document.querySelector(s);
-const LS_KEY = 'organiser-data-v1';
-const FS = 'showOpenFilePicker' in window;
-const PICK = [{description:'Organiser data', accept:{'application/json':['.json']}}];
+const platform = await initPlatform();
 
 let data = {app:'organiser', version:1, title:'Organiser', items:[], colors:DEFAULT_COLORS.map(c => ({...c})), tagColors:{}};
 let sel = new Set(), matchAll = true, query = '', sortBy = 'az';
-let fileHandle = null, saveTimer = null, editing = null, pendingImport = null;
+let editing = null, pendingImport = null, firstRun = false;
 
 /* ---------- small helpers ---------- */
 function h(tag, props = {}, ...kids){
@@ -43,120 +43,24 @@ function sortTagsByColour(tags){
   return [...tags].sort((a, b) => colorOrder(key(a)) - colorOrder(key(b)) || a.localeCompare(b, undefined, {sensitivity:'base'}));
 }
 
-/* ---------- browser storage (automatic backup copy) ---------- */
-let backupTimer;
-function lsSave(){
-  clearTimeout(backupTimer);
-  backupTimer = setTimeout(() => { idbSet('data', data).catch(() => {}); }, 200);
-}
-async function backupLoad(){
-  try { const d = await idbGet('data'); const n = d && normalize(d); if (n) return n; } catch(e){}
-  try { const s = localStorage.getItem(LS_KEY); return s ? parse(s) : null; } catch(e){ return null; }
-}
-
-let dbp;
-function idb(){
-  return dbp || (dbp = new Promise((res, rej) => {
-    const r = indexedDB.open('organiser', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => { dbp = null; rej(r.error); };
-  }));
-}
-async function idbGet(k){
-  const db = await idb();
-  return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-}
-async function idbSet(k, v){
-  const db = await idb();
-  return new Promise((res, rej) => { const q = db.transaction('kv','readwrite').objectStore('kv').put(v, k); q.onsuccess = () => res(); q.onerror = () => rej(q.error); });
-}
-
 /* ---------- saving ---------- */
-function setStatus(kind, text, reconnect){
+const saver = createSaver(platform.store);
+function setStatus(kind, text){
   $('#dot').className = 'dot ' + (kind || '');
   $('#statusText').textContent = text;
-  $('#reconnect').hidden = !reconnect;
 }
-function idleStatus(){
-  if (fileHandle) setStatus('ok', 'Saved to ' + fileHandle.name);
-  else if (FS) setStatus('warn', 'Not linked to a file. Open or create a data file to save to disk.');
-  else setStatus('warn', 'Saved in this browser only. Use Export to keep a copy.');
-}
+saver.onStatus((state, err) => {
+  if (state === 'saved') setStatus('ok', 'All changes saved');
+  else if (state === 'error') setStatus('warn', "Couldn't save: " + (err && err.message || 'unknown error'));
+});
 function changed(){
-  lsSave(); render();
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(writeFile, 400);
+  saver.schedule(data);
+  render();
 }
-async function writeFile(){
-  if (!fileHandle) return;
-  try {
-    const w = await fileHandle.createWritable();
-    await w.write(JSON.stringify(data, null, 2));
-    await w.close();
-    setStatus('ok', 'Saved to ' + fileHandle.name);
-  } catch(e){
-    setStatus('warn', 'Could not save to ' + fileHandle.name + '. Reconnect the file.', true);
-  }
-}
-async function loadFromHandle(){
-  const text = await (await fileHandle.getFile()).text();
-  if (text.trim()){
-    const incoming = parse(text);
-    if (!incoming){ setStatus('warn', fileHandle.name + ' is not valid organiser data.'); return; }
-    data = incoming; lsSave(); render();
-    setStatus('ok', 'Saved to ' + fileHandle.name);
-  } else {
-    await writeFile();
-  }
-}
-async function restoreHandle(){
-  if (!FS) return;
-  try {
-    const hd = await idbGet('handle');
-    if (!hd) return;
-    fileHandle = hd;
-    if (await hd.queryPermission({mode:'readwrite'}) === 'granted') await loadFromHandle();
-    else setStatus('warn', 'Reconnect to keep saving to ' + hd.name, true);
-  } catch(e){}
-}
-$('#reconnect').onclick = async () => {
-  try {
-    if (await fileHandle.requestPermission({mode:'readwrite'}) === 'granted') await loadFromHandle();
-  } catch(e){ setStatus('warn', 'Could not reconnect. Try Open data file.'); }
-};
-$('#openFile').onclick = async () => {
-  try {
-    const [hd] = await showOpenFilePicker({types:PICK});
-    const text = await (await hd.getFile()).text();
-    let incoming = null;
-    if (text.trim()){
-      incoming = parse(text);
-      if (!incoming){ alert('That file is not valid organiser data.'); return; }
-      if (data.items.length && !confirm('Replace the items currently in the app with the contents of ' + hd.name + '?')) return;
-    }
-    fileHandle = hd;
-    try { await idbSet('handle', hd); } catch(e){}
-    if (incoming){ data = incoming; lsSave(); render(); setStatus('ok', 'Saved to ' + hd.name); }
-    else await writeFile();
-  } catch(e){ if (e.name !== 'AbortError') alert('Could not open that file: ' + e.message); }
-};
-$('#newFile').onclick = async () => {
-  try {
-    const hd = await showSaveFilePicker({suggestedName:'organiser-data.json', types:PICK});
-    fileHandle = hd;
-    try { await idbSet('handle', hd); } catch(e){}
-    await writeFile();
-  } catch(e){ if (e.name !== 'AbortError') alert('Could not create that file: ' + e.message); }
-};
+platform.onPause(() => saver.flush());
 
 /* ---------- export / import ---------- */
-$('#exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
-  const a = h('a', {href:URL.createObjectURL(blob), download:'organiser-data.json'});
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-};
+$('#exportBtn').onclick = () => platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
 $('#importBtn').onclick = () => $('#importFile').click();
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -250,7 +154,10 @@ function render(){
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
   if (!data.items.length){
-    list.append(h('div', {class:'empty'}, 'Nothing here yet. Choose Add item to create your first one.'));
+    list.append(firstRun
+      ? h('div', {class:'empty'}, h('p', {}, 'Welcome. Bring in your existing notes to get started.'),
+          h('button', {class:'btn primary', type:'button', onclick:() => $('#importFile').click()}, 'Import existing data'))
+      : h('div', {class:'empty'}, 'Nothing here yet. Choose Add item to create your first one.'));
   } else if (!items.length){
     list.append(h('div', {class:'empty'}, 'No items match these filters. Clear a filter or change the search.'));
   }
@@ -551,11 +458,10 @@ $('#title').onclick = () => {
 };
 
 /* ---------- start ---------- */
-if (FS){ $('#openFile').hidden = false; $('#newFile').hidden = false; }
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
-(async () => {
-  data = (await backupLoad()) || data;
-  render();
-  idleStatus();
-  await restoreHandle();
-})();
+const loaded = await platform.store.load();
+firstRun = !loaded;
+if (loaded) data = loaded.data;
+render();
+if (!loaded) setStatus('', 'Nothing saved yet');
+else setStatus('ok', loaded.source === 'main' ? 'All changes saved' : 'Opened from backup copy');
