@@ -1,16 +1,9 @@
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, normalize, parse, mergeData} from './data.js';
 const $ = s => document.querySelector(s);
 const LS_KEY = 'organiser-data-v1';
 const FS = 'showOpenFilePicker' in window;
 const PICK = [{description:'Organiser data', accept:{'application/json':['.json']}}];
 
-const DEFAULT_COLORS = [
-  {id:'black',  name:'Black',  hex:'#1a1a1a'},
-  {id:'white',  name:'White',  hex:'#ffffff'},
-  {id:'yellow', name:'Yellow', hex:'#f2c200'},
-  {id:'green',  name:'Green',  hex:'#2e9e55'},
-  {id:'red',    name:'Red',    hex:'#d64040'},
-  {id:'blue',   name:'Blue',   hex:'#2f6fd6'}
-];
 let data = {app:'organiser', version:1, title:'Organiser', items:[], colors:DEFAULT_COLORS.map(c => ({...c})), tagColors:{}};
 let sel = new Set(), matchAll = true, query = '', sortBy = 'az';
 let fileHandle = null, saveTimer = null, editing = null, pendingImport = null;
@@ -29,18 +22,8 @@ function h(tag, props = {}, ...kids){
   }
   return e;
 }
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-const key = t => t.toLowerCase();
 const fmtBytes = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 
-function hex2(n){ return Math.max(0, Math.min(255, n | 0)).toString(16).padStart(2, '0'); }
-function rgbToHex(r, g, b){ return '#' + hex2(r) + hex2(g) + hex2(b); }
-function parseHex(str){
-  let t = String(str).trim().replace(/^#/, '');
-  if (/^[0-9a-f]{3}$/i.test(t)) t = t.split('').map(c => c + c).join('');
-  if (!/^[0-9a-f]{6}$/i.test(t)) return null;
-  return [parseInt(t.slice(0, 2), 16), parseInt(t.slice(2, 4), 16), parseInt(t.slice(4, 6), 16)];
-}
 function contrast(hex){
   const c = parseHex(hex) || [0, 0, 0];
   return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) > 150 ? '#111111' : '#ffffff';
@@ -59,40 +42,6 @@ function colorOrder(k){ const i = data.colors.findIndex(c => c.id === data.tagCo
 function sortTagsByColour(tags){
   return [...tags].sort((a, b) => colorOrder(key(a)) - colorOrder(key(b)) || a.localeCompare(b, undefined, {sensitivity:'base'}));
 }
-function normColors(o){
-  const obj = o && !Array.isArray(o);
-  const colors = DEFAULT_COLORS.map(c => ({...c}));
-  (obj && Array.isArray(o.colors) ? o.colors : []).forEach(c => {
-    const rgb = c && typeof c.id === 'string' && parseHex(c.hex);
-    if (!rgb || colors.some(x => x.id === c.id)) return;
-    colors.push({id:c.id, name:String(c.name || 'Colour'), hex:rgbToHex(...rgb)});
-  });
-  const tagColors = {}, tc = obj && o.tagColors && typeof o.tagColors === 'object' ? o.tagColors : {};
-  Object.keys(tc).forEach(k => { if (colors.some(c => c.id === tc[k])) tagColors[k.toLowerCase()] = tc[k]; });
-  return {colors, tagColors};
-}
-
-function normalize(o){
-  const arr = Array.isArray(o) ? o : (o && o.items);
-  if (!Array.isArray(arr)) return null;
-  const pal = normColors(o);
-  return {
-    app:'organiser', version:1,
-    title: (o && !Array.isArray(o) && o.title) || 'Organiser',
-    colors: pal.colors, tagColors: pal.tagColors,
-    items: arr.map(x => {
-      const seen = new Set(), tags = [];
-      (Array.isArray(x.tags) ? x.tags : []).forEach(t => {
-        t = String(t).trim();
-        if (t && !seen.has(key(t))){ seen.add(key(t)); tags.push(t); }
-      });
-      return {id:String(x.id || uid()), title:String(x.title || 'Untitled'), notes:String(x.notes || ''),
-              tags, images:(Array.isArray(x.images) ? x.images.filter(s => typeof s === 'string' && s.startsWith('data:image/')) : []),
-              created:x.created || Date.now(), updated:x.updated || Date.now()};
-    })
-  };
-}
-function parse(text){ try { return normalize(JSON.parse(text)); } catch(e){ return null; } }
 
 /* ---------- browser storage (automatic backup copy) ---------- */
 let backupTimer;
@@ -221,11 +170,7 @@ $('#importFile').onchange = async e => {
 $('#impCancel').onclick = () => { pendingImport = null; $('#importDlg').close(); };
 $('#impReplace').onclick = () => { data = pendingImport; pendingImport = null; $('#importDlg').close(); sel.clear(); changed(); };
 $('#impMerge').onclick = () => {
-  const map = new Map(data.items.map(i => [i.id, i]));
-  pendingImport.items.forEach(i => { const cur = map.get(i.id); if (!cur || i.updated > cur.updated) map.set(i.id, i); });
-  data.items = [...map.values()];
-  pendingImport.colors.forEach(c => { if (!colorById(c.id)) data.colors.push(c); });
-  Object.entries(pendingImport.tagColors).forEach(([k, id]) => { if (!data.tagColors[k]) data.tagColors[k] = id; });
+  data = mergeData(data, pendingImport);
   pendingImport = null; $('#importDlg').close(); changed();
 };
 
