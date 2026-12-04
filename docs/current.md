@@ -6,7 +6,7 @@
 A tag-based notes organiser (first use: Kung Fu syllabus) built as an Android app with Capacitor 9. Plain HTML/CSS/JS in `www/`, no bundler.
 
 ## State
-- The Android app is built in code on branch `feat/android`: auto-save to app-private storage (`library.json`, plus tmp/bak copies), share-sheet export, back button, camera, and edge-to-edge insets.
+- The Android app is built in code on `main`: auto-save to app-private storage (`library.json`, plus tmp/bak copies), share-sheet export, back button, camera, and edge-to-edge insets.
 - The GitHub Actions workflow builds a signed release APK. **Not yet run:** it needs the repo and secrets (see `docs/android-guide.md`, steps 1–5).
 - Not yet tested on the phone.
 
