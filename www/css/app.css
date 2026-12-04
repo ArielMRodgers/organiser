@@ -119,3 +119,15 @@ textarea{min-height:180px;resize:vertical}
   aside:not(.open) .sidebody{display:none}
   aside:not(.open){padding:8px}
 }
+
+:root{
+  --sat:var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sab:var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sal:var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sar:var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+header{padding:calc(12px + var(--sat)) calc(16px + var(--sar)) 12px calc(16px + var(--sal))}
+main{padding-bottom:calc(80px + var(--sab));padding-left:calc(16px + var(--sal));padding-right:calc(16px + var(--sar))}
+#lbClose{top:calc(12px + var(--sat))}
+#lbCount{bottom:calc(14px + var(--sab))}
+dialog:not(#lightbox){max-height:calc(92vh - var(--sat) - var(--sab))}

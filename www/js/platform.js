@@ -64,12 +64,49 @@ function browserPlatform(){
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     onPause(cb){ document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); }); },
-    onBack(){}
+    onBack(){},
+    exit(){}
+  };
+}
+
+const missing = e => /does not exist/i.test(e && e.message || '');
+
+function nativePlatform(cap){
+  const {Filesystem, Share, App} = cap.Plugins;
+  const opts = path => ({path, directory:'DATA'});
+  const fs = {
+    async read(name){
+      try { return (await Filesystem.readFile({...opts(name), encoding:'utf8'})).data; }
+      catch(e){ if (missing(e)) return null; throw e; }
+    },
+    write: (name, text) => Filesystem.writeFile({...opts(name), data:text, encoding:'utf8'}),
+    rename: (from, to) => Filesystem.rename({from, to, directory:'DATA', toDirectory:'DATA'}),
+    async remove(name){
+      try { await Filesystem.deleteFile(opts(name)); }
+      catch(e){ if (!missing(e)) throw e; }
+    }
+  };
+  return {
+    native: true,
+    store: createFileStore(fs),
+    ready: Promise.resolve(),
+    async exportBackup(data){
+      const {uri} = await Filesystem.writeFile({path:backupName(), directory:'CACHE', data:JSON.stringify(data, null, 2), encoding:'utf8'});
+      try { await Share.share({title:'Organiser backup', files:[uri]}); }
+      catch(e){ if (!/cancel/i.test(e && e.message || '')) throw e; }
+    },
+    onPause(cb){
+      App.addListener('pause', cb);
+      document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); });
+    },
+    onBack(cb){ App.addListener('backButton', cb); },
+    exit(){ App.exitApp(); }
   };
 }
 
 export async function initPlatform(){
-  const p = browserPlatform();
+  const cap = window.Capacitor;
+  const p = cap && cap.isNativePlatform && cap.isNativePlatform() ? nativePlatform(cap) : browserPlatform();
   await p.ready;
   return p;
 }

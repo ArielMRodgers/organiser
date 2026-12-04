@@ -1,0 +1,8 @@
+{
+  "appId": "nz.ariel.organiser",
+  "appName": "Organiser",
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}

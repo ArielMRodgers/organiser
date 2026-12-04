@@ -256,7 +256,8 @@ function renderEditPics(){
   $('#picMsg').textContent = n ? n + (n === 1 ? ' picture, about ' : ' pictures, about ') + fmtBytes(editing.images.reduce((a, s) => a + s.length, 0)) + ' in the data file.' : '';
 }
 $('#addPics').onclick = () => $('#picFile').click();
-$('#picFile').onchange = async e => {
+$('#takePhoto').onclick = () => $('#camFile').click();
+$('#picFile').onchange = $('#camFile').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
   if (!files.length || !editing) return;
   const ed = editing; ed.busy = true;
@@ -459,6 +460,12 @@ $('#title').onclick = () => {
 
 /* ---------- start ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
+platform.onBack(async () => {
+  const open = [...document.querySelectorAll('dialog[open]')];
+  if (open.length) open[open.length - 1].close();
+  else { await saver.flush(); platform.exit(); }
+});
+
 const loaded = await platform.store.load();
 firstRun = !loaded;
 if (loaded) data = loaded.data;

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Organiser</title>
 <link rel="stylesheet" href="css/app.css">
@@ -43,7 +43,7 @@
   </section>
 </main>
 
-<input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="importFile" accept=".json,application/json,text/plain,application/octet-stream" hidden>
 
 <dialog id="editDlg">
   <form id="editForm">
@@ -57,7 +57,8 @@
     <div class="chips" id="editTags"></div>
     <div>
       <div class="picshead"><strong>Pictures</strong>
-        <button type="button" class="btn small" id="addPics">Add pictures</button>
+        <span class="row"><button type="button" class="btn small" id="takePhoto">Take photo</button><button type="button" class="btn small" id="addPics">Add pictures</button></span>
+        <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
         <input type="file" id="picFile" accept="image/*" multiple hidden>
       </div>
       <div class="thumbs" id="editPics"></div>
