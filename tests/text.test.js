@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, splitParagraphs } from '../www/js/text.js';
+import { formatDate, splitParagraphs, splitBlocks } from '../www/js/text.js';
 
 test('formatDate gives dd/mm/yyyy', () => {
   assert.equal(formatDate(new Date(2027, 10, 12).getTime()), '12/11/2027');
@@ -20,4 +20,10 @@ test('splitParagraphs handles one paragraph and empty text', () => {
   assert.deepEqual(splitParagraphs('single'), ['single']);
   assert.deepEqual(splitParagraphs(''), []);
   assert.deepEqual(splitParagraphs('  \n \n'), []);
+});
+
+test('splitBlocks splits only on blank lines', () => {
+  assert.deepEqual(splitBlocks('one\ntwo'), ['one\ntwo']);
+  assert.deepEqual(splitBlocks('A\n\nB'), ['A', 'B']);
+  assert.deepEqual(splitBlocks(''), []);
 });

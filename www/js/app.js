@@ -1,4 +1,6 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData, backfillEditedBy} from './data.js';
+import {formatDate, splitParagraphs, splitBlocks} from './text.js';
+import {loadSettings, saveSettings} from './settings.js';
 import {createSaver} from './storage.js';
 import {initPlatform} from './platform.js';
 const $ = s => document.querySelector(s);
@@ -182,11 +184,24 @@ function render(){
   }
   items.forEach(it => list.append(
     h('article', {class:'card'},
-      h('h3', {}, it.title, h('button', {class:'btn small', type:'button', onclick:() => openEdit(it)}, 'Edit')),
+      h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
+        h('button', {class:'btn icon', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
+      it.tags.length ? h('div', {class:'chips thin'}, sortTagsByColour(it.tags).map(t => tagChip(t, {on:sel.has(key(t)), onclick:() => toggle(key(t))}))) : null,
       gallery(it),
-      it.notes ? h('div', {class:'notes'}, it.notes) : null,
-      h('div', {class:'chips'}, sortTagsByColour(it.tags).map(t => tagChip(t, {on:sel.has(key(t)), onclick:() => toggle(key(t))}))))));
+      it.notes.trim() ? h('div', {class:'notes', onclick:() => openRead(it)}, splitBlocks(it.notes).map(p => h('p', {}, p))) : null,
+      h('div', {class:'edited'}, editedLine(it)))));
 }
+
+function editedLine(it){
+  return 'Last edited ' + (it.editedBy ? 'by ' + it.editedBy + ' · ' : '') + formatDate(it.updated);
+}
+function pencil(){
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '20'); svg.setAttribute('height', '20'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<path d="M4 20h4L19 9l-4-4L4 16v4z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
+  return svg;
+}
+function openRead(){}
 
 /* ---------- pictures ---------- */
 const IMG_MAX_BYTES = 150 * 1024;
@@ -329,11 +344,15 @@ function saveEdit(again){
   if (!$('#editForm').reportValidity()) return;
   const now = Date.now();
   const title = $('#fTitle').value.trim(), notes = $('#fNotes').value, tags = [...editing.tags], images = [...editing.images];
+  const name = loadSettings().name.trim();
+  let item;
   if (editing.id){
-    Object.assign(data.items.find(i => i.id === editing.id), {title, notes, tags, images, updated:now});
+    item = Object.assign(data.items.find(i => i.id === editing.id), {title, notes, tags, images, updated:now});
   } else {
-    data.items.push({id:uid(), title, notes, tags, images, created:now, updated:now});
+    item = {id:uid(), title, notes, tags, images, created:now, updated:now};
+    data.items.push(item);
   }
+  if (name) item.editedBy = name; else delete item.editedBy;
   changed();
   if (again) openEdit(null, tags); else $('#editDlg').close();
 }

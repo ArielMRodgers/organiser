@@ -131,3 +131,12 @@ main{padding-bottom:calc(80px + var(--sab));padding-left:calc(16px + var(--sal))
 #lbClose{top:calc(12px + var(--sat))}
 #lbCount{bottom:calc(14px + var(--sab))}
 dialog:not(#lightbox){max-height:calc(92vh - var(--sat) - var(--sab))}
+
+.btn.icon{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0;flex:none}
+.card h3 .ttl{cursor:pointer;flex:1}
+.chips.thin{gap:4px;margin:0 0 8px}
+.chips.thin .chip{padding:0 8px;min-height:22px;line-height:20px}
+.card .notes{white-space:normal;font-size:1.125rem;line-height:1.65;max-width:65ch;cursor:pointer;margin:8px 0 4px}
+.card .notes p{margin:0 0 .8em;white-space:pre-wrap}
+.card .notes p:last-child{margin-bottom:0}
+.edited{font-size:.75rem;color:var(--muted);margin-top:8px}
