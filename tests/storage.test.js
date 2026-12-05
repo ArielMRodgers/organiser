@@ -153,3 +153,24 @@ test('save never reads the library and only touches files that exist', async () 
   assert.equal(JSON.parse(fs.files['library.json']).title, 'C');
   assert.equal(JSON.parse(fs.files['library.bak.json']).title, 'B');
 });
+
+test('flush resolves ok after a successful save', async () => {
+  const saver = createSaver(createFileStore(memoryFs()), { delay: 1000 });
+  saver.schedule({ title: 'A', items: [] });
+  assert.deepEqual(await saver.flush(), { ok: true });
+});
+
+test('flush resolves with the error when the save fails, and data stays dirty', async () => {
+  const fs = memoryFs();
+  const saver = createSaver(createFileStore(fs), { delay: 1000 });
+  fs.failNext('write');
+  saver.schedule({ title: 'A', items: [] });
+  assert.deepEqual(await saver.flush(), { ok: false, error: 'write failed' });
+  assert.deepEqual(await saver.flush(), { ok: true });
+  assert.equal(JSON.parse(fs.files['library.json']).title, 'A');
+});
+
+test('flush with nothing pending resolves ok', async () => {
+  const saver = createSaver(createFileStore(memoryFs()));
+  assert.deepEqual(await saver.flush(), { ok: true });
+});

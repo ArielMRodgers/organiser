@@ -26,21 +26,24 @@ export function createFileStore(fs){
 }
 
 export function createSaver(store, {delay = 400} = {}){
-  let timer = null, latest = null, dirty = false, running = null;
+  let timer = null, latest = null, dirty = false, running = null, lastError = '';
   const listeners = [];
   const emit = (state, err) => listeners.forEach(cb => cb(state, err));
 
+  const result = () => dirty ? {ok:false, error:lastError} : {ok:true};
+
   async function run(){
     while (running) await running;
-    if (!dirty) return;
+    if (!dirty) return result();
     dirty = false;
     const text = JSON.stringify(latest);
     emit('saving');
     running = store.save(text).then(
       () => emit('saved'),
-      err => { dirty = true; emit('error', err); }
+      err => { dirty = true; lastError = err && err.message || String(err); emit('error', err); }
     ).finally(() => { running = null; });
     await running;
+    return result();
   }
 
   return {
