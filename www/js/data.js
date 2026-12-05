@@ -43,9 +43,11 @@ export function normalize(o){
         t = String(t).trim();
         if (t && !seen.has(key(t))){ seen.add(key(t)); tags.push(t); }
       });
-      return {id:String(x.id || uid()), title:String(x.title || 'Untitled'), notes:String(x.notes || ''),
+      const item = {id:String(x.id || uid()), title:String(x.title || 'Untitled'), notes:String(x.notes || ''),
               tags, images:(Array.isArray(x.images) ? x.images.filter(s => typeof s === 'string' && s.startsWith('data:image/')) : []),
               created:x.created || Date.now(), updated:x.updated || Date.now()};
+      if (typeof x.editedBy === 'string' && x.editedBy.trim()) item.editedBy = x.editedBy.trim();
+      return item;
     })
   };
 }
@@ -59,4 +61,10 @@ export function mergeData(current, incoming){
   const tagColors = {...current.tagColors};
   Object.entries(incoming.tagColors).forEach(([k, id]) => { if (!tagColors[k]) tagColors[k] = id; });
   return {...current, items:[...map.values()], colors, tagColors};
+}
+
+export function backfillEditedBy(data, name){
+  let n = 0;
+  data.items.forEach(it => { if (!it.editedBy){ it.editedBy = name; n++; } });
+  return n;
 }

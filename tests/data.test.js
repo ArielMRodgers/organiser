@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, normalize, mergeData } from '../www/js/data.js';
+import { parse, normalize, mergeData, backfillEditedBy } from '../www/js/data.js';
 
 const sample = () => ({
   app: 'organiser', version: 1, title: 'Kung Fu',
@@ -71,4 +71,19 @@ test('mergeData does not mutate inputs', () => {
   mergeData(cur, inc);
   assert.equal(JSON.stringify(cur), curCopy);
   assert.equal(JSON.stringify(inc), incCopy);
+});
+
+test('normalize keeps editedBy only when it is a non-empty string', () => {
+  const r = normalize({ items: [{ title: 'a', editedBy: 'Ariel' }, { title: 'b', editedBy: 5 }, { title: 'c', editedBy: '' }] });
+  assert.equal(r.items[0].editedBy, 'Ariel');
+  assert.equal('editedBy' in r.items[1], false);
+  assert.equal('editedBy' in r.items[2], false);
+});
+
+test('backfillEditedBy fills only missing names and keeps updated', () => {
+  const d = { items: [{ id: '1', editedBy: 'Sam', updated: 5 }, { id: '2', updated: 7 }] };
+  assert.equal(backfillEditedBy(d, 'Ariel'), 1);
+  assert.equal(d.items[0].editedBy, 'Sam');
+  assert.equal(d.items[1].editedBy, 'Ariel');
+  assert.equal(d.items[1].updated, 7);
 });
