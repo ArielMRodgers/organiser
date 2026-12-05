@@ -49,6 +49,18 @@ function sortTagsByColour(tags){
   return [...tags].sort((a, b) => colorOrder(key(a)) - colorOrder(key(b)) || a.localeCompare(b, undefined, {sensitivity:'base'}));
 }
 
+// Electron has no window.prompt(), so all platforms use this dialog.
+function askText(label, value){
+  const dlg = $('#textDlg'), input = $('#textInput');
+  $('#textLabel').textContent = label;
+  input.value = value;
+  dlg.returnValue = '';
+  dlg.showModal();
+  input.select();
+  return new Promise(res => dlg.addEventListener('close', () => res(dlg.returnValue === 'ok' ? input.value.trim() : null), {once:true}));
+}
+$('#textCancel').onclick = () => $('#textDlg').close('cancel');
+
 /* ---------- saving ---------- */
 const saver = createSaver(platform.store);
 function setStatus(kind, text){
@@ -377,8 +389,8 @@ function renderTagMgr(){
           h('button', {class:'swbtn', type:'button', title:'New colour for this tag', 'aria-label':'New colour for ' + t.name, onclick:() => openColourPicker(c => setTagColor(t.key, c.id))}, '+'))));
   });
 }
-function renameTag(t){
-  const to = (prompt('Rename tag "' + t.name + '" to:', t.name) || '').trim();
+async function renameTag(t){
+  const to = await askText('Rename tag "' + t.name + '" to:', t.name);
   if (!to || to === t.name) return;
   const known = tagList().find(x => x.key === key(to) && x.key !== t.key);
   const final = known ? known.name : to;
@@ -460,8 +472,8 @@ $('#tagsDone').onclick = () => $('#tagsDlg').close();
 $('#search').oninput = e => { query = e.target.value; render(); };
 $('#sort').onchange = e => { sortBy = e.target.value; render(); };
 $('#catToggle').onclick = () => $('#side').classList.toggle('open');
-$('#title').onclick = () => {
-  const t = (prompt('Name for this organiser:', data.title) || '').trim();
+$('#title').onclick = async () => {
+  const t = await askText('Name for this organiser:', data.title);
   if (t){ data.title = t; changed(); }
 };
 
