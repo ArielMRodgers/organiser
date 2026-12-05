@@ -2,15 +2,15 @@ import {app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell} from 'e
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {createFolderFs, resolveDataDir, prepareFolderSwitch} from './files.js';
+import {createFolderFs, resolveDataDir, prepareFolderSwitch, loadSettings, writeSettings} from './files.js';
 
 const here = import.meta.dirname;
 const wwwDir = path.join(here, 'www');
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const exists = p => fs.stat(p).then(s => s.isDirectory(), () => false);
 
-let win = null, dataDir = null, folder = null;
-let allowClose = false, closing = false;
+let win = null, dataDir = null, folder = null, settings = {};
+let allowClose = false, closing = false, switching = false;
 
 // Lets a test run use a throwaway profile and data folder instead of the real ones.
 if (process.env.ORGANISER_USER_DATA) app.setPath('userData', process.env.ORGANISER_USER_DATA);
@@ -24,17 +24,12 @@ app.on('second-instance', () => {
   win.focus();
 });
 
-async function readSettings(){
-  try { return JSON.parse(await fs.readFile(settingsFile(), 'utf8')); } catch(e){ return {}; }
-}
-async function saveSettings(s){
-  await fs.mkdir(path.dirname(settingsFile()), {recursive: true});
-  await fs.writeFile(settingsFile(), JSON.stringify(s, null, 2));
-}
 async function useFolder(dir){
   dataDir = dir;
   folder = createFolderFs(dir);
-  await saveSettings({...await readSettings(), dataDir: dir});
+  if (settings.dataDir === dir) return;
+  settings = {...settings, dataDir: dir};
+  await writeSettings(settingsFile(), settings);
 }
 
 function pickFolder(title){
@@ -44,8 +39,26 @@ function pickFolder(title){
 
 // Never start an empty library over one that has gone missing (an unmounted cloud drive, say): ask instead.
 async function chooseStartFolder(){
-  const settings = await readSettings();
   const defaultDir = path.join(app.getPath('documents'), 'Organiser');
+  const loaded = await loadSettings(settingsFile());
+  if (loaded.damaged){
+    await fs.copyFile(settingsFile(), settingsFile() + '.damaged').catch(() => {});
+    const {response} = await dialog.showMessageBox({
+      type: 'warning',
+      title: 'Organiser',
+      message: "Organiser's settings file is damaged, so it doesn't know which folder holds your library.",
+      detail: 'Choose the folder your library is in. If you never changed it, that is:\n' + defaultDir,
+      buttons: ['Choose folder…', 'Use ' + defaultDir, 'Quit'],
+      defaultId: 0, cancelId: 2, noLink: true
+    });
+    if (response === 2) return false;
+    const dir = response === 0 ? pickFolder('Choose your Organiser data folder') : defaultDir;
+    if (!dir) return false;
+    await fs.mkdir(dir, {recursive: true});
+    await useFolder(dir);
+    return true;
+  }
+  settings = loaded.settings;
   for (;;){
     const r = await resolveDataDir(settings.dataDir, defaultDir, exists);
     if (r.dir){
@@ -109,27 +122,34 @@ async function tryClose(){
 }
 
 async function changeDataFolder(){
+  if (switching || closing) return;
   const dir = pickFolder('Choose a folder for your Organiser library');
   if (!dir || path.resolve(dir) === path.resolve(dataDir)) return;
-  const r = await requestFlush();
-  if (!r.ok){
-    dialog.showMessageBox(win, {type: 'error', title: 'Organiser', message: "Couldn't save the current library first: " + r.error + '\nThe data folder was not changed.'});
-    return;
-  }
-  let how;
-  try { how = await prepareFolderSwitch(dataDir, dir); }
-  catch(e){
-    dialog.showMessageBox(win, {type: 'error', title: 'Organiser', message: "Couldn't copy the library to that folder: " + e.message + '\nThe data folder was not changed.'});
-    return;
-  }
-  await useFolder(dir);
-  win.webContents.reload();
-  dialog.showMessageBox(win, {
-    type: 'info', title: 'Organiser',
-    message: how === 'copied'
+  switching = true;
+  // Freeze the window so no edit can land in the old folder after the flush, or be thrown away by the reload.
+  win.setEnabled(false);
+  let message = null, failed = true;
+  try {
+    const r = await requestFlush();
+    if (!r.ok){ message = "Couldn't save the current library first: " + r.error + '\nThe data folder was not changed.'; return; }
+    let how;
+    try { how = await prepareFolderSwitch(dataDir, dir); }
+    catch(e){ message = "Couldn't copy the library to that folder: " + e.message + '\nThe data folder was not changed.'; return; }
+    await useFolder(dir);
+    const loaded = new Promise(res => win.webContents.once('did-finish-load', res));
+    win.webContents.reload();
+    await loaded;
+    failed = false;
+    message = how === 'copied'
       ? 'Your library was copied to:\n' + dir + '\n\nThe old folder still has a spare copy.'
-      : 'Opened the library already in:\n' + dir
-  });
+      : 'Opened the library already in:\n' + dir;
+  } finally {
+    switching = false;
+    if (win && !win.isDestroyed()){
+      win.setEnabled(true);
+      if (message) dialog.showMessageBox(win, {type: failed ? 'error' : 'info', title: 'Organiser', message});
+    }
+  }
 }
 
 function buildMenu(){
@@ -141,7 +161,12 @@ function buildMenu(){
       {role: 'quit'}
     ]},
     {role: 'editMenu'},
-    {role: 'viewMenu'}
+    // Not the standard View menu: its Reload would drop an edit still waiting to be saved.
+    {label: 'View', submenu: [
+      {role: 'resetZoom'}, {role: 'zoomIn'}, {role: 'zoomOut'},
+      {type: 'separator'},
+      {role: 'togglefullscreen'}
+    ]}
   ]));
 }
 
@@ -189,7 +214,7 @@ function createWindow(){
     tryClose();
   });
   // Windows shutdown can't wait for a dialog: save what we can and let it close.
-  win.on('query-session-end', () => { allowClose = true; requestFlush(3000); });
+  win.on('query-session-end', () => { requestFlush(3000); });
   win.on('session-end', () => { allowClose = true; });
   win.on('closed', () => { win = null; });
   win.loadURL('app://organiser/index.html');

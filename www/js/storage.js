@@ -12,6 +12,8 @@ export function createFileStore(fs){
         const data = parse(await fs.read(name));
         if (data) return {data, source};
       }
+      // Files that exist but won't parse (half-synced, say) must not look like a first run: the next saves would replace them.
+      if ([MAIN, BAK].some(n => names.includes(n))) throw new Error('no readable copy of the library');
       return null;
     },
     async save(text){

@@ -55,3 +55,18 @@ export async function prepareFolderSwitch(fromDir, toDir){
   for (const name of await present(fromDir)) await fsPromises.copyFile(path.join(fromDir, name), path.join(toDir, name), fsPromises.constants.COPYFILE_EXCL);
   return 'copied';
 }
+
+export async function loadSettings(file){
+  let text;
+  try { text = await fsPromises.readFile(file, 'utf8'); }
+  catch(e){ if (e.code === 'ENOENT') return {settings: {}}; throw e; }
+  // A damaged settings file must not look like a first run, or the real (cloud) data folder would be forgotten.
+  try { return {settings: JSON.parse(text)}; } catch(e){ return {damaged: true}; }
+}
+
+export async function writeSettings(file, settings){
+  const tmp = file + '.tmp';
+  await fsPromises.mkdir(path.dirname(file), {recursive: true});
+  await fsPromises.writeFile(tmp, JSON.stringify(settings, null, 2));
+  await fsPromises.rename(tmp, file);
+}

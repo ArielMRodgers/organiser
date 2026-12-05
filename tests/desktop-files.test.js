@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createFolderFs, resolveDataDir, prepareFolderSwitch, LIBRARY_FILES } from '../desktop/files.js';
+import { createFolderFs, resolveDataDir, prepareFolderSwitch, LIBRARY_FILES, loadSettings, writeSettings } from '../desktop/files.js';
 
 const tempDir = () => fsp.mkdtemp(path.join(os.tmpdir(), 'organiser-test-'));
 const exists = p => fsp.access(p).then(() => true, () => false);
@@ -103,4 +103,23 @@ test('prepareFolderSwitch never overwrites an existing library', async () => {
 
 test('LIBRARY_FILES names the three library files', () => {
   assert.deepEqual(LIBRARY_FILES, ['library.json', 'library.tmp.json', 'library.bak.json']);
+});
+
+
+test('loadSettings treats a missing file as first run', async () => {
+  assert.deepEqual(await loadSettings(path.join(await tempDir(), 'settings.json')), { settings: {} });
+});
+
+test('loadSettings reports a damaged file instead of acting like first run', async () => {
+  const file = path.join(await tempDir(), 'settings.json');
+  await fsp.writeFile(file, '{"dataDir":"G:/Dri');
+  assert.deepEqual(await loadSettings(file), { damaged: true });
+});
+
+test('writeSettings replaces the file in full and leaves no tmp behind', async () => {
+  const dir = await tempDir(), file = path.join(dir, 'settings.json');
+  await writeSettings(file, { dataDir: 'G:/A' });
+  await writeSettings(file, { dataDir: 'G:/B' });
+  assert.deepEqual((await loadSettings(file)).settings, { dataDir: 'G:/B' });
+  assert.deepEqual(await fsp.readdir(dir), ['settings.json']);
 });

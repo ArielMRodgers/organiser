@@ -174,3 +174,13 @@ test('flush with nothing pending resolves ok', async () => {
   const saver = createSaver(createFileStore(memoryFs()));
   assert.deepEqual(await saver.flush(), { ok: true });
 });
+
+test('load rejects when library files exist but none can be parsed, instead of looking empty', async () => {
+  const store = createFileStore(memoryFs({ 'library.json': '{"items":[', 'library.bak.json': '' }));
+  await assert.rejects(store.load(), /no readable copy/i);
+});
+
+test('load treats a lone half-written tmp as nothing saved (the first save was cut off)', async () => {
+  const store = createFileStore(memoryFs({ 'library.tmp.json': '{"items":[' }));
+  assert.equal(await store.load(), null);
+});
