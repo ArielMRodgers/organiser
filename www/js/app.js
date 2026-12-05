@@ -1,6 +1,6 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData, backfillEditedBy} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './data.js';
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
-import {loadSettings, saveSettings} from './settings.js';
+import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
 import {initPlatform} from './platform.js';
 const $ = s => document.querySelector(s);
@@ -556,9 +556,8 @@ $('#setCancel').onclick = () => $('#settingsDlg').close();
 $('#settingsForm').onsubmit = e => {
   e.preventDefault();
   const name = $('#setName').value.trim();
-  saveSettings({name});
   $('#settingsDlg').close();
-  if (name && backfillEditedBy(data, name)) changed();
+  if (saveName(data, name)) changed();
 };
 
 /* ---------- start ---------- */

@@ -1,5 +1,6 @@
 import { createFileStore } from './storage.js';
 import { normalize, parse } from './data.js';
+import { createWakeLock } from './wakelock.js';
 
 const LEGACY_LS_KEY = 'organiser-data-v1';
 
@@ -55,20 +56,6 @@ async function migrateLegacy(fs){
   if (legacy) await fs.write('library.json', JSON.stringify(legacy));
 }
 
-// The browser drops a wake lock whenever the page is hidden, so it is re-requested on return while still wanted.
-function webWakeLock(){
-  let want = false, sentinel = null;
-  const grab = async () => {
-    if (!want || sentinel || !navigator.wakeLock || document.hidden) return;
-    try { sentinel = await navigator.wakeLock.request('screen'); sentinel.addEventListener('release', () => { sentinel = null; }); } catch(e){}
-  };
-  document.addEventListener('visibilitychange', grab);
-  return async on => {
-    want = on;
-    if (on) await grab();
-    else if (sentinel){ const s = sentinel; sentinel = null; try { await s.release(); } catch(e){} }
-  };
-}
 
 function browserPlatform(){
   const fs = idbFs();
@@ -86,7 +73,7 @@ function browserPlatform(){
     onPause(cb){ document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); }); },
     onBack(){},
     exit(){},
-    keepAwake: webWakeLock()
+    keepAwake: createWakeLock(navigator.wakeLock, document)
   };
 }
 
@@ -143,7 +130,7 @@ function desktopPlatform(bridge){
     },
     onBack(){},
     exit(){ bridge.exit(); },
-    keepAwake: webWakeLock()
+    keepAwake: createWakeLock(navigator.wakeLock, document)
   };
 }
 
