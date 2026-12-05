@@ -15,6 +15,7 @@
   <div class="actions">
     <button class="btn" id="importBtn">Import</button>
     <button class="btn" id="exportBtn">Export</button>
+    <button class="btn icon" id="menuBtn" type="button" aria-label="Menu" aria-haspopup="menu">&#9776;</button>
   </div>
 </header>
 
@@ -128,6 +129,23 @@
       <span class="spacer"></span>
       <button type="button" class="btn" id="textCancel">Cancel</button>
       <button type="submit" class="btn primary" value="ok">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="menuDlg" class="menu" aria-label="Menu">
+  <div class="menulist" role="menu">
+    <button type="button" role="menuitem" id="menuSettings">Settings</button>
+  </div>
+</dialog>
+
+<dialog id="settingsDlg">
+  <form id="settingsForm">
+    <h2>Settings</h2>
+    <label>Your name<input type="text" id="setName" autocomplete="name" placeholder="Shown as &quot;Last edited by&quot; on notes you save"></label>
+    <div class="row">
+      <button type="button" class="btn" id="setCancel">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
     </div>
   </form>
 </dialog>

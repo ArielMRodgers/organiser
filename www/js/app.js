@@ -497,6 +497,28 @@ $('#title').onclick = async () => {
   if (t){ data.title = t; changed(); }
 };
 
+/* ---------- menu and settings ---------- */
+$('#menuBtn').onclick = () => {
+  const r = $('#menuBtn').getBoundingClientRect(), d = $('#menuDlg');
+  d.style.top = (r.bottom + 6) + 'px';
+  d.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  d.showModal();
+};
+$('#menuDlg').addEventListener('click', e => { if (e.target === e.currentTarget) $('#menuDlg').close(); });
+$('#menuSettings').onclick = () => {
+  $('#menuDlg').close();
+  $('#setName').value = loadSettings().name;
+  $('#settingsDlg').showModal();
+};
+$('#setCancel').onclick = () => $('#settingsDlg').close();
+$('#settingsForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('#setName').value.trim();
+  saveSettings({name});
+  $('#settingsDlg').close();
+  if (name && backfillEditedBy(data, name)) changed();
+};
+
 /* ---------- start ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 platform.onBack(async () => {

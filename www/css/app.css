@@ -140,3 +140,8 @@ dialog:not(#lightbox){max-height:calc(92vh - var(--sat) - var(--sab))}
 .card .notes p{margin:0 0 .8em;white-space:pre-wrap}
 .card .notes p:last-child{margin-bottom:0}
 .edited{font-size:.75rem;color:var(--muted);margin-top:8px}
+dialog.menu{margin:0;position:fixed;left:auto;width:auto;min-width:200px}
+dialog.menu::backdrop{background:transparent}
+.menulist{display:flex;flex-direction:column;padding:6px}
+.menulist button{border:0;background:none;text-align:left;padding:12px 14px;border-radius:8px;min-height:44px}
+.menulist button:hover{background:var(--chip)}
