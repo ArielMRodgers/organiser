@@ -102,9 +102,36 @@ function nativePlatform(cap){
   };
 }
 
+function desktopPlatform(bridge){
+  const fs = {
+    list: () => bridge.list(),
+    read: name => bridge.read(name),
+    write: (name, text) => bridge.write(name, text),
+    rename: (from, to) => bridge.rename(from, to),
+    remove: name => bridge.remove(name)
+  };
+  return {
+    native: true,
+    desktop: true,
+    store: createFileStore(fs),
+    ready: Promise.resolve(),
+    async exportBackup(data){
+      await bridge.exportBackup(JSON.stringify(data, null, 2), backupName());
+    },
+    onPause(cb){
+      document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); });
+      bridge.onFlushRequest(async () => (await cb()) || {ok:true});
+    },
+    onBack(){},
+    exit(){ bridge.exit(); }
+  };
+}
+
 export async function initPlatform(){
   const cap = window.Capacitor;
-  const p = cap && cap.isNativePlatform && cap.isNativePlatform() ? nativePlatform(cap) : browserPlatform();
+  const p = window.organiserDesktop ? desktopPlatform(window.organiserDesktop)
+    : cap && cap.isNativePlatform && cap.isNativePlatform() ? nativePlatform(cap)
+    : browserPlatform();
   await p.ready;
   return p;
 }

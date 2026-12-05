@@ -1,0 +1,17 @@
+{
+  "name": "organiser-desktop",
+  "productName": "Organiser",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Organiser for Windows",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "node build.js --copy-only && electron .",
+    "dist": "node build.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

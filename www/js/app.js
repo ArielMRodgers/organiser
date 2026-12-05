@@ -275,6 +275,7 @@ function renderEditPics(){
   $('#picMsg').textContent = n ? n + (n === 1 ? ' picture, about ' : ' pictures, about ') + fmtBytes(editing.images.reduce((a, s) => a + s.length, 0)) + ' in the data file.' : '';
 }
 $('#addPics').onclick = () => $('#picFile').click();
+if (platform.desktop) $('#takePhoto').hidden = true;
 $('#takePhoto').onclick = () => $('#camFile').click();
 $('#picFile').onchange = $('#camFile').onchange = async e => {
   const files = [...e.target.files]; e.target.value = '';
