@@ -150,6 +150,21 @@
   </form>
 </dialog>
 
+<dialog id="readDlg" class="read" aria-label="Read note">
+  <div class="readwrap">
+    <div class="readhead"><h2 id="readTitle"></h2><button class="btn icon" id="readClose" type="button" aria-label="Close">&times;</button></div>
+    <div class="readbody" id="readBody">
+      <div class="readpics" id="readPics"></div>
+      <div class="readtext" id="readText"></div>
+    </div>
+    <div class="readnav">
+      <button class="btn" id="readPrev" type="button">&lsaquo; Back</button>
+      <span id="readPos"></span>
+      <button class="btn primary" id="readNext" type="button">Next &rsaquo;</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="lightbox" aria-label="Picture viewer">
   <div id="lbStage">
     <button class="lbbtn" id="lbClose" type="button" aria-label="Close">&times;</button>

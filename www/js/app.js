@@ -201,7 +201,49 @@ function pencil(){
   svg.innerHTML = '<path d="M4 20h4L19 9l-4-4L4 16v4z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
   return svg;
 }
-function openRead(){}
+let rd = {it:null, i:0, paras:[]};
+function openRead(it){
+  rd = {it, i:0, paras:splitParagraphs(it.notes)};
+  $('#readTitle').textContent = it.title;
+  $('#readPics').replaceChildren(...it.images.map((src, i) =>
+    h('button', {class:'thumb', type:'button', 'aria-label':'Open picture ' + (i + 1), onclick:() => openLightbox(it.id, i)}, h('img', {src, alt:it.title + ', picture ' + (i + 1)}))));
+  $('#readPics').hidden = !it.images.length;
+  $('#readText').replaceChildren(...(rd.paras.length
+    ? rd.paras.map((p, i) => h('p', {onclick:() => readGo(i)}, p))
+    : [h('p', {class:'hint'}, 'No text in this note.')]));
+  $('#readDlg').showModal();
+  readGo(0, true);
+  platform.keepAwake(true);
+}
+function readGo(i, instant){
+  const n = rd.paras.length;
+  rd.i = Math.max(0, Math.min(n - 1, i));
+  [...$('#readText').children].forEach((p, k) => p.classList.toggle('cur', n > 0 && k === rd.i));
+  $('#readPrev').disabled = rd.i <= 0;
+  $('#readNext').disabled = rd.i >= n - 1;
+  $('#readPos').textContent = n ? (rd.i + 1) + ' of ' + n : '';
+  const cur = $('#readText').children[rd.i];
+  // The first paragraph scrolls to the top so the pictures above it stay in view.
+  if (rd.i === 0) $('#readBody').scrollTo({top:0, behavior:instant ? 'auto' : 'smooth'});
+  else if (cur) cur.scrollIntoView({block:'center', behavior:'smooth'});
+}
+$('#readPrev').onclick = () => readGo(rd.i - 1);
+$('#readNext').onclick = () => readGo(rd.i + 1);
+$('#readClose').onclick = () => $('#readDlg').close();
+$('#readDlg').addEventListener('close', () => platform.keepAwake(false));
+$('#readDlg').addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); readGo(rd.i + 1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); readGo(rd.i - 1); }
+});
+let readSwipe = null;
+$('#readDlg').addEventListener('touchstart', e => { readSwipe = [e.touches[0].clientX, e.touches[0].clientY]; }, {passive:true});
+$('#readDlg').addEventListener('touchend', e => {
+  if (!readSwipe) return;
+  const dx = e.changedTouches[0].clientX - readSwipe[0], dy = e.changedTouches[0].clientY - readSwipe[1];
+  readSwipe = null;
+  // Only clearly sideways swipes step, so scrolling a long paragraph never skips.
+  if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) readGo(rd.i + (dx < 0 ? 1 : -1));
+});
 
 /* ---------- pictures ---------- */
 const IMG_MAX_BYTES = 150 * 1024;

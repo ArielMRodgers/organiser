@@ -55,6 +55,21 @@ async function migrateLegacy(fs){
   if (legacy) await fs.write('library.json', JSON.stringify(legacy));
 }
 
+// The browser drops a wake lock whenever the page is hidden, so it is re-requested on return while still wanted.
+function webWakeLock(){
+  let want = false, sentinel = null;
+  const grab = async () => {
+    if (!want || sentinel || !navigator.wakeLock || document.hidden) return;
+    try { sentinel = await navigator.wakeLock.request('screen'); sentinel.addEventListener('release', () => { sentinel = null; }); } catch(e){}
+  };
+  document.addEventListener('visibilitychange', grab);
+  return async on => {
+    want = on;
+    if (on) await grab();
+    else if (sentinel){ const s = sentinel; sentinel = null; try { await s.release(); } catch(e){} }
+  };
+}
+
 function browserPlatform(){
   const fs = idbFs();
   return {
@@ -70,12 +85,13 @@ function browserPlatform(){
     },
     onPause(cb){ document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); }); },
     onBack(){},
-    exit(){}
+    exit(){},
+    keepAwake: webWakeLock()
   };
 }
 
 function nativePlatform(cap){
-  const {Filesystem, Share, App} = cap.Plugins;
+  const {Filesystem, Share, App, KeepAwake} = cap.Plugins;
   const opts = path => ({path, directory:'DATA'});
   const fs = {
     list: async () => (await Filesystem.readdir({path:'', directory:'DATA'})).files.map(f => typeof f === 'string' ? f : f.name),
@@ -98,7 +114,10 @@ function nativePlatform(cap){
       document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); });
     },
     onBack(cb){ App.addListener('backButton', cb); },
-    exit(){ App.exitApp(); }
+    exit(){ App.exitApp(); },
+    async keepAwake(on){
+      try { await (on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()); } catch(e){}
+    }
   };
 }
 
@@ -123,7 +142,8 @@ function desktopPlatform(bridge){
       bridge.onFlushRequest(async () => (await cb()) || {ok:true});
     },
     onBack(){},
-    exit(){ bridge.exit(); }
+    exit(){ bridge.exit(); },
+    keepAwake: webWakeLock()
   };
 }
 
