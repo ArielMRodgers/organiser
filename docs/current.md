@@ -14,10 +14,9 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - `prompt()` was replaced by an in-app text dialog on all platforms (Electron has no `prompt()`); Android gets it with the next APK.
 - Interim rule until sync: edit on one device at a time; move data with Export, then Import → Replace (Merge would bring deleted notes back).
 
-- **v1.3.0 (on main, not yet released):** decluttered header. Left to right: save light, ☰, library name. The ☰ menu holds Settings, Import, Export and Sort. "All changes saved" text gone (the light's tooltip says it). A failed save (or an unreadable library) gives the whole app a red border and a "Changes not saved" bar at the top; tapping it shows the reason; it clears on the next successful save. Add item is a round + button bottom right. The item count shows only while searching or filtering; the note count and picture size moved into Settings.
+- **v1.3.0 (on main, not yet released):** decluttered header. Row 1: library name, then save light and ☰ at the far right. Row 2: a "Filter" box with a Tags button at its right (phone only). On the phone, Tags opens a full-screen tags page with a big ✓ at the bottom centre (back also closes it); on wide screens the tags stay as a side panel. The card edit pencil is now title-sized with no box (the tap area is still finger-sized). The ☰ menu holds Settings, Import, Export and Sort. "All changes saved" text gone (the light's tooltip says it). A failed save (or an unreadable library) gives the whole app a red border and a "Changes not saved" bar at the top; tapping it shows the reason; it clears on the next successful save. Add item is a round + button bottom right. The item count shows only while searching or filtering; the note count and picture size moved into Settings.
 
 ## Known minor issues (deferred)
-- On a narrow screen, the back button exits the app when the tag side panel is open.
 - Camera photos leave full-size JPEGs in the app's Pictures folder.
 - Failed saves retry only on the next edit or pause.
 

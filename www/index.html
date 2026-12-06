@@ -15,24 +15,27 @@
 </div>
 
 <header>
-  <span class="dot" id="dot" role="status"></span>
-  <button class="btn icon" id="menuBtn" type="button" aria-label="Menu" aria-haspopup="menu">&#9776;</button>
-  <h1 id="title" title="Click to rename">Organiser</h1>
+  <div class="hrow">
+    <h1 id="title" title="Click to rename">Organiser</h1>
+    <span class="dot" id="dot" role="status"></span>
+    <button class="btn icon" id="menuBtn" type="button" aria-label="Menu" aria-haspopup="menu">&#9776;</button>
+  </div>
+  <div class="hrow">
+    <input type="search" id="search" placeholder="Filter" aria-label="Filter">
+    <button class="btn" id="catToggle" type="button">Tags<span id="catCount"></span></button>
+  </div>
 </header>
 
 <main>
   <aside id="side">
-    <button class="btn" id="catToggle" type="button">Tags<span id="catCount"></span></button>
     <div class="sidebody">
       <div class="sidehead"><h2>Tags</h2><button class="btn small" id="manageTags" type="button">Manage</button></div>
       <div id="tagList"></div>
     </div>
+    <button class="tagsdone" id="tagsDone" type="button" aria-label="Done">&#10003;</button>
   </aside>
 
   <section>
-    <div class="toolbar">
-      <input type="search" id="search" placeholder="Search titles, notes and tags" aria-label="Search">
-    </div>
     <div id="filters" hidden></div>
     <p id="count"></p>
     <div id="list"></div>

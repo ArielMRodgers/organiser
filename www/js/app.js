@@ -146,7 +146,7 @@ function render(){
 
   document.title = data.title;
   $('#title').textContent = data.title;
-  $('#catCount').textContent = sel.size ? ' (' + sel.size + ' selected)' : '';
+  $('#catCount').textContent = sel.size ? '(' + sel.size + ')' : '';
 
   const box = $('#tagList'); box.replaceChildren();
   if (!tags.length) box.append(h('p', {class:'hint'}, 'Tags you add to items will appear here.'));
@@ -191,7 +191,7 @@ function render(){
   items.forEach(it => list.append(
     h('article', {class:'card'},
       h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
-        h('button', {class:'btn icon', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
+        h('button', {class:'pencil', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
       it.tags.length ? h('div', {class:'chips thin'}, sortTagsByColour(it.tags).map(t => tagChip(t, {on:sel.has(key(t)), onclick:() => toggle(key(t))}))) : null,
       gallery(it),
       it.notes.trim() ? h('div', {class:'notes', onclick:() => openRead(it)}, splitBlocks(it.notes).map(p => h('p', {}, p))) : null,
@@ -203,7 +203,7 @@ function editedLine(it){
 }
 function pencil(){
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '20'); svg.setAttribute('height', '20'); svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '1em'); svg.setAttribute('height', '1em'); svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = '<path d="M4 20h4L19 9l-4-4L4 16v4z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>';
   return svg;
 }
@@ -538,7 +538,8 @@ $('#tagsDone').onclick = () => $('#tagsDlg').close();
 
 /* ---------- misc controls ---------- */
 $('#search').oninput = e => { query = e.target.value; render(); };
-$('#catToggle').onclick = () => $('#side').classList.toggle('open');
+$('#catToggle').onclick = () => $('#side').classList.add('open');
+$('#tagsDone').onclick = () => $('#side').classList.remove('open');
 $('#title').onclick = async () => {
   const t = await askText('Name for this organiser:', data.title);
   if (t){ data.title = t; changed(); }
@@ -548,7 +549,8 @@ $('#title').onclick = async () => {
 $('#menuBtn').onclick = () => {
   const r = $('#menuBtn').getBoundingClientRect(), d = $('#menuDlg');
   d.style.top = (r.bottom + 6) + 'px';
-  d.style.left = Math.max(8, r.left) + 'px';
+  d.style.left = 'auto';
+  d.style.right = Math.max(8, innerWidth - r.right) + 'px';
   document.querySelectorAll('#sortItems button').forEach(b => b.setAttribute('aria-checked', b.dataset.sort === sortBy));
   d.showModal();
 };
@@ -580,6 +582,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 platform.onBack(async () => {
   const open = [...document.querySelectorAll('dialog[open]')];
   if (open.length) open[open.length - 1].close();
+  else if ($('#side').classList.contains('open')) $('#side').classList.remove('open');
   else { await saver.flush(); platform.exit(); }
 });
 
