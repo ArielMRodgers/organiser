@@ -185,3 +185,18 @@ body.unsaved header{padding-top:12px}
 /* Keeps a finger-sized tap area without the button taking up any room. */
 .card h3 .pencil::after{content:"";position:absolute;inset:-12px}
 .card h3 .pencil:hover{color:var(--accent)}
+
+/* Docked and non-modal so the app stays visible and scrollable behind it as a live preview. */
+dialog.strip{position:fixed;inset:auto 0 0 0;margin:0 auto;width:auto;max-width:560px;z-index:18;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;
+  box-shadow:0 -4px 16px rgba(0,0,0,.2);padding:12px calc(14px + var(--sar)) calc(12px + var(--sab)) calc(14px + var(--sal))}
+dialog.strip[open]{display:flex;flex-direction:column;gap:10px}
+.cwhich{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cwhich button{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--line);background:none;color:inherit;border-radius:8px;padding:6px 2px;font-size:.8rem;cursor:pointer}
+.cwhich button[aria-checked=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cwhich .sw{width:26px;height:26px;border-radius:50%;border:1px solid rgba(127,127,127,.55)}
+dialog.strip .palette{max-width:none;margin:0}
+dialog.strip .palette button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+#thCustom{display:flex;flex-direction:column;gap:2px}
+#thCustom[hidden]{display:none}
+dialog.strip .row{display:flex;gap:8px;align-items:center}
+#thCustom .rgbrow{flex-direction:row;margin:0;font-weight:600;font-size:.85rem}

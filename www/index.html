@@ -136,6 +136,7 @@
 <dialog id="menuDlg" class="menu" aria-label="Menu">
   <div class="menulist" role="menu">
     <button type="button" role="menuitem" id="menuSettings">Settings</button>
+    <button type="button" role="menuitem" id="menuColours">Colours</button>
     <button type="button" role="menuitem" id="importBtn">Import</button>
     <button type="button" role="menuitem" id="exportBtn">Export</button>
     <div class="menusep" role="separator"></div>
@@ -145,6 +146,28 @@
       <button type="button" role="menuitemradio" data-sort="new">Newest first</button>
       <button type="button" role="menuitemradio" data-sort="old">Oldest first</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="coloursDlg" class="strip" aria-label="Colours">
+  <div class="cwhich" role="radiogroup" aria-label="Colour to change">
+    <button type="button" role="radio" data-k="bg"><span class="sw"></span>Background</button>
+    <button type="button" role="radio" data-k="panel"><span class="sw"></span>Cards</button>
+    <button type="button" role="radio" data-k="ink"><span class="sw"></span>Text</button>
+    <button type="button" role="radio" data-k="accent"><span class="sw"></span>Accent</button>
+  </div>
+  <div class="palette" id="thPalette"></div>
+  <div id="thCustom" hidden>
+    <label class="rgbrow">R<input type="range" id="thR" min="0" max="255"></label>
+    <label class="rgbrow">G<input type="range" id="thG" min="0" max="255"></label>
+    <label class="rgbrow">B<input type="range" id="thB" min="0" max="255"></label>
+  </div>
+  <p class="hint" id="thWarn" hidden>Text may be hard to read on these colours.</p>
+  <div class="row">
+    <button type="button" class="btn" id="thReset">Reset</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="thCustomBtn" aria-expanded="false">Custom</button>
+    <button type="button" class="btn primary" id="thDone">Done</button>
   </div>
 </dialog>
 

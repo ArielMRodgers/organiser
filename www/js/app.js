@@ -3,7 +3,9 @@ import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
 import {initPlatform} from './platform.js';
+import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
+applyTheme(loadTheme());
 const platform = await initPlatform();
 
 let data = {app:'organiser', version:1, title:'Organiser', items:[], colors:DEFAULT_COLORS.map(c => ({...c})), tagColors:{}};
@@ -570,6 +572,48 @@ $('#menuSettings').onclick = () => {
   $('#settingsDlg').showModal();
 };
 $('#setCancel').onclick = () => $('#settingsDlg').close();
+
+/* ---------- colours ---------- */
+function applyTheme(t){
+  const root = document.documentElement.style;
+  for (const k of Object.keys(themeVars({bg:'#000000', panel:'#000000', ink:'#000000', accent:'#000000'}))) root.removeProperty(k);
+  if (t) for (const [k, v] of Object.entries(themeVars(t))) root.setProperty(k, v);
+}
+// With no saved colours the strip starts from whatever is showing, which may be the automatic dark set.
+const shownTheme = () => {
+  const cs = getComputedStyle(document.documentElement), v = k => cs.getPropertyValue(k).trim().toLowerCase();
+  return {bg:v('--bg'), panel:v('--panel'), ink:v('--ink'), accent:v('--accent')};
+};
+let theme = null, themeKey = 'bg';
+function setThemeColour(c){
+  theme = {...theme, [themeKey]:c};
+  saveTheme(theme);
+  applyTheme(theme);
+  renderColours();
+}
+function renderColours(){
+  document.querySelectorAll('#coloursDlg .cwhich button').forEach(b => {
+    b.setAttribute('aria-checked', b.dataset.k === themeKey);
+    b.querySelector('.sw').style.background = theme[b.dataset.k];
+  });
+  const cur = theme[themeKey];
+  document.querySelectorAll('#thPalette button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === cur));
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(cur.slice(i, i + 2), 16));
+  $('#thR').value = r; $('#thG').value = g; $('#thB').value = b;
+  $('#thWarn').hidden = contrastRatio(theme.ink, theme.panel) >= 4.5 && contrastRatio(theme.ink, theme.bg) >= 4.5;
+}
+$('#thPalette').replaceChildren(...THEME_PALETTE.map(c => h('button', {type:'button', 'data-c':c, style:'--c:' + c, 'aria-label':c, onclick:() => setThemeColour(c)})));
+$('#coloursDlg .cwhich').onclick = e => { const b = e.target.closest('button[data-k]'); if (b){ themeKey = b.dataset.k; renderColours(); } };
+$('#thCustom').oninput = () => setThemeColour(rgbToHex(+$('#thR').value, +$('#thG').value, +$('#thB').value));
+$('#thCustomBtn').onclick = () => { const c = $('#thCustom'); c.hidden = !c.hidden; $('#thCustomBtn').setAttribute('aria-expanded', !c.hidden); };
+$('#thReset').onclick = () => { saveTheme(null); applyTheme(null); theme = shownTheme(); renderColours(); };
+$('#thDone').onclick = () => $('#coloursDlg').close();
+$('#menuColours').onclick = () => {
+  $('#menuDlg').close();
+  theme = loadTheme() || shownTheme();
+  renderColours();
+  $('#coloursDlg').show();
+};
 $('#settingsForm').onsubmit = e => {
   e.preventDefault();
   const name = $('#setName').value.trim();
