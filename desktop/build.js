@@ -19,7 +19,7 @@ if (!process.argv.includes('--copy-only')){
       productName: 'Organiser',
       // The root package.json is the one version for both the APK and the installer.
       extraMetadata: {version},
-      files: ['main.js', 'preload.cjs', 'files.js', 'www/**/*'],
+      files: ['main.js', 'preload.cjs', 'files.js', 'lan.js', 'www/**/*'],
       directories: {output: 'dist', buildResources: 'build'},
       win: {target: 'nsis', icon: 'build/icon.png'},
       nsis: {oneClick: false, perMachine: false, createDesktopShortcut: true, createStartMenuShortcut: true},

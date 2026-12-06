@@ -1,6 +1,6 @@
 # Organiser: current state
 
-**Updated:** 2026-12-06 (v2.0.0 local sharing built)
+**Updated:** 2026-12-06 (v2.1.0 on main, not pushed)
 
 ## What it is
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
@@ -17,6 +17,22 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - **v1.3.0 (on main, not yet released):** decluttered header. Row 1: library name, then save light and ☰ at the far right. Row 2: a "Filter" box with a Tags button at its right (phone only). On the phone, Tags opens a full-screen tags page with a big ✓ at the bottom centre (back also closes it); on wide screens the tags stay as a side panel. The card edit pencil is now title-sized with no box (the tap area is still finger-sized). ☰ → Colours opens a small strip docked at the bottom (non-modal, so the app is a live preview behind it): pick Background, Cards, Text or Accent from 16 presets or Custom R/G/B sliders; the rest (faint text, lines, chips, button text) is mixed from those four (`www/js/theme.js`). Saved per device in localStorage `organiser-theme`, used day and night; Reset returns to automatic light/dark. Warns when text contrast drops below 4.5:1. The ☰ menu holds Settings, Import, Export and Sort. "All changes saved" text gone (the light's tooltip says it). A failed save (or an unreadable library) gives the whole app a red border and a "Changes not saved" bar at the top; tapping it shows the reason; it clears on the next successful save. Add item is a round + button bottom right. The item count shows only while searching or filtering; the note count and picture size moved into Settings.
 
 - **v2.0.0 (branch `feature/local-sharing`, not merged or released):** local sharing. Share (header) shows "You appear as Name ABC" and the people nearby; pick people, then send one note (arrow by the pencil), by tags, or everything. The receiver accepts or declines (count, size, how many are identical); progress bars at the bottom on both sides. Links: phone to phone Nearby Connections; anything with a PC uses Wi-Fi (mDNS + TCP, `desktop/lan.js` and `LanLink.java`) or Bluetooth (phone is the GATT peripheral, PC the Web Bluetooth central). Encrypted end to end (ECDH P-256, AES-GCM, `www/js/share/`). Received notes go to **Notes to review** (same library, `review` flag): approve, edit, delete, replace mine / rename, approve all with an overwrite list. Titles are unique (case-insensitive). Import / Export menu: import into library (Replace/Merge, clashes to review), import for review, export a selection. Android plugin `LocalShare` in `android/app/src/main/java/nz/ariel/organiser/share/`; background transfers keep a notification via `ShareService`. Spec: `docs/superpowers/specs/2026-12-06-local-sharing-design.md`; plan: `docs/superpowers/plans/2026-12-06-local-sharing.md`.
+
+- **v2.0.0 released 2026-12-06** (merged, tagged, CI built both files). The Windows installer crashed on start (`lan.js` missing from the packed files in `desktop/build.js`); fixed in v2.1.0.
+- **v2.1.0 (committed on main, not pushed or tagged):**
+  - The header (name, Filter, Tags) stays at the top while the notes scroll; the PC tags panel sits below it (`--headh`, measured live).
+  - A black strip behind the phone's navigation buttons (main view, Read, review, lightbox, Colours strip); nav icons forced light in `MainActivity.java`.
+  - Filter with 2+ words ranks results (`www/js/search.js`): phrase in title, phrase anywhere, all words, then "Other matches" (some words, more first). The chosen sort applies within each group.
+  - Built-in White is now Off-white `#f2efe8`; saved pure-white built-ins migrate.
+  - Manage tags: tap a colour to change it (name, shade) or move it earlier/later; order sets tag order.
+  - Checked: tests 130/130, browser preview at phone size, Android build + lintVitalRelease, the packed Windows app starts. Not checked on the phone: the black strip height and light nav icons on HyperOS.
+
+## v2.1.0 on-device checks (not yet done)
+- [ ] Windows: the installer from the v2.1.0 release starts without the JavaScript error.
+- [ ] Phone: the black strip sits behind the back/home buttons (or gesture bar) and the icons are light; also in Read and the picture viewer.
+- [ ] Phone: scroll a long list; the header stays, the Tags page and dialogs still open over it.
+- [ ] Filter `front kick`: Front kick first, "Other matches" divider before kicks without "front".
+- [ ] Manage tags: change a colour, move one; tag order follows.
 
 ## v2.0.0 on-device checklist (not yet done)
 - [ ] Phone ↔ phone over Nearby (needs a second phone with the app): find each other, send one note, tags, everything; accept and decline.
@@ -50,7 +66,7 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
-0. Ariel: decide on merging `feature/local-sharing` into main, the push and the `v2.0.0` tag (v1.3.0 on main is also not yet pushed/tagged). Then the v2.0.0 checklist above.
+0. Ariel: push main and tag `v2.1.0` (CI builds both files). Then the v2.1.0 and v2.0.0 checklists above.
 1. Ariel: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
    - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name = Ariel fills all 92 notes.
    - v1.3.0 Colours: with a dark custom background, check the phone's status bar icons are still visible (they follow the system theme, not the app colours).

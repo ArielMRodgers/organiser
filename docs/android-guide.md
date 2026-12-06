@@ -132,6 +132,10 @@ git push origin main v1.0.1
 
 Expected: the build runs, and the Releases page gets `organiser-1.0.1.apk`. Download it the same way as step 6 and tap **Install**. It installs over the old version, and your notes stay.
 
+## Finding notes and tag colours
+- Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
+- Tags → Manage: tap a colour in the Colours list to change its name or shade (every tag using it changes too), or use Move earlier / Move later to change the order. Tags are listed in colour order. Built-in colours can be changed and moved but not removed.
+
 ## Sharing with someone nearby
 
 Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.

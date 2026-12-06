@@ -95,6 +95,10 @@ Until sync exists, **edit on one device at a time**, and move the library across
 
 **Why Replace, not Merge:** Merge doesn't know about deletions. A note you deleted on one device would come back from the other device's copy. Merge is safe only for adding notes from a file you know is newer in every way. The sync round will fix this properly.
 
+## Finding notes and tag colours
+- Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
+- Tags → Manage: tap a colour in the Colours list to change its name or shade (every tag using it changes too), or use Move earlier / Move later to change the order. Tags are listed in colour order. Built-in colours can be changed and moved but not removed.
+
 ## 4a. Sharing with someone nearby
 
 Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.

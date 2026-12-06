@@ -1,4 +1,4 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, editColour, moveColour} from './data.js';
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
@@ -6,6 +6,7 @@ import {titleError, findDuplicateTitles, liveItems} from './titles.js';
 import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
 import {matchFor, planApproveAll, approve, approveAll, renamePileTag, addToPile} from './review.js';
 import {tagColourMap, cleanIncoming} from './transfer.js';
+import {rankMatches} from './search.js';
 import {deviceIdentity} from './share/crypto.js';
 import {createShareSession} from './share/session.js';
 import {APP_VERSION} from './version.js';
@@ -93,6 +94,9 @@ saver.onStatus((state, err) => {
   if (state === 'saved') setStatus('ok', 'All changes saved');
   else if (state === 'error') setStatus('bad', 'Changes not saved', "Couldn't save: " + (err && err.message || 'unknown error') + '. It tries again on your next change.');
 });
+// The header stays at the top while the notes scroll; the PC's tags panel sits just below it, whatever its height.
+new ResizeObserver(() => document.documentElement.style.setProperty('--headh', $('header').offsetHeight + 'px')).observe($('header'));
+
 function changed(){
   // Never overwrite a library that exists but could not be read.
   if (!loadError) saver.schedule(data);
@@ -191,19 +195,12 @@ function tagList(){
 function toggle(k){ sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
 
 /* ---------- rendering ---------- */
-function visible(){
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const r = taggedItems(data, sel, matchAll).filter(it => {
-    if (words.length){
-      const hay = (it.title + ' ' + it.notes + ' ' + it.tags.join(' ')).toLowerCase();
-      if (!words.every(w => hay.includes(w))) return false;
-    }
-    return true;
-  });
+function ranked(){
+  const r = taggedItems(data, sel, matchAll);
   if (sortBy === 'az') r.sort((a, b) => a.title.localeCompare(b.title, undefined, {numeric:true, sensitivity:'base'}));
   else if (sortBy === 'new') r.sort((a, b) => b.updated - a.updated);
   else r.sort((a, b) => a.created - b.created);
-  return r;
+  return rankMatches(r, query);
 }
 function render(){
   const tags = tagList();
@@ -217,11 +214,11 @@ function render(){
 
   const box = $('#tagList'); box.replaceChildren();
   if (!tags.length) box.append(h('p', {class:'hint'}, 'Tags you add to items will appear here.'));
-  const groups = [
+  const colourGroups = [
     ...data.colors.map(c => ({color:c, tags:tags.filter(t => data.tagColors[t.key] === c.id)})),
     {color:null, tags:tags.filter(t => !colorById(data.tagColors[t.key]))}
   ].filter(g => g.tags.length);
-  groups.forEach(g => {
+  colourGroups.forEach(g => {
     box.append(h('div', {class:'tagbox'}, g.tags.map(t => {
       const st = chipStyle(t.key);
       return h('button', {class:'tag' + (st ? ' coloured' : '') + (sel.has(t.key) ? ' on' : ''), style:st, type:'button', 'aria-pressed':String(sel.has(t.key)), onclick:() => toggle(t.key)},
@@ -243,7 +240,7 @@ function render(){
     f.append(h('button', {class:'btn small', type:'button', onclick:() => { sel.clear(); render(); }}, 'Clear filters'));
   }
 
-  const items = visible();
+  const groups = ranked(), items = [...groups.strong, ...groups.weak];
   const live = liveItems(data);
   $('#count').textContent = query || sel.size ? items.length + ' of ' + live.length + (live.length === 1 ? ' item' : ' items') : '';
   renderModeBits();
@@ -258,7 +255,9 @@ function render(){
   } else if (!items.length){
     list.append(h('div', {class:'empty'}, 'No items match these filters. Clear a filter or change the search.'));
   }
+  const firstWeak = groups.strong.length ? groups.weak[0] : null;
   items.forEach(it => list.append(
+    it === firstWeak ? h('div', {class:'divider', role:'separator'}, 'Other matches') : '',
     h('article', {class:'card'},
       h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
         mode === 'share' && anyNominated() ? h('button', {class:'pick shareit', type:'button', 'aria-label':'Send this note', title:'Send this note',
@@ -517,7 +516,9 @@ function removeColor(c){
 function renderColorList(){
   const box = $('#colorList'); box.replaceChildren();
   data.colors.forEach(c => box.append(
-    h('span', {class:'cname'}, h('span', {class:'sw', style:'--c:' + c.hex}), c.name,
+    h('span', {class:'cname'},
+      h('button', {class:'cedit', type:'button', title:'Change or move ' + c.name, 'aria-label':'Change or move colour ' + c.name, onclick:() => openColourPicker(null, c)},
+        h('span', {class:'sw', style:'--c:' + c.hex}), c.name),
       isBuiltIn(c.id) ? null : h('button', {class:'rmc', type:'button', title:'Remove colour', 'aria-label':'Remove colour ' + c.name, onclick:() => removeColor(c)}, '\u00d7'))));
 }
 function renderTagMgr(){
@@ -574,7 +575,7 @@ const PALETTE = [
   '#1e3a8a','#1d4ed8','#3b82f6','#0ea5e9','#7dd3fc','#6d28d9','#a855f7','#d8b4fe',
   '#9d174d','#db2777','#f472b6','#fbcfe8','#78350f','#a16207','#d4a373','#ffe4c4'
 ];
-let cp = {r:128, g:128, b:128, done:null};
+let cp = {r:128, g:128, b:128, done:null, edit:null};
 function cpSync(from){
   const hex = rgbToHex(cp.r, cp.g, cp.b);
   [['R','r'], ['G','g'], ['B','b']].forEach(([L, c]) => {
@@ -587,13 +588,25 @@ function cpSync(from){
   $('#cpChip').setAttribute('style', '--c:' + hex + ';--ct:' + contrast(hex));
 }
 function cpSet(rgb, from){ cp.r = rgb[0]; cp.g = rgb[1]; cp.b = rgb[2]; cpSync(from); }
-function openColourPicker(done){
+function cpPlace(){
+  const i = data.colors.findIndex(c => c.id === cp.edit);
+  $('#cpPlace').textContent = (i + 1) + ' of ' + data.colors.length;
+  $('#cpEarlier').disabled = i <= 0;
+  $('#cpLater').disabled = i >= data.colors.length - 1;
+}
+// editing: an existing colour to change in place (every tag using it follows); otherwise a new colour is added.
+function openColourPicker(done, editing){
   cp.done = done;
+  cp.edit = editing ? editing.id : null;
+  $('#cpTitle').textContent = editing ? 'Change colour' : 'New colour';
+  $('#cpSave').textContent = editing ? 'Save' : 'Add colour';
+  $('#cpMove').hidden = !editing;
   const custom = data.colors.filter(c => !isBuiltIn(c.id)).length;
-  $('#cpName').value = 'Colour ' + (custom + 1);
+  $('#cpName').value = editing ? editing.name : 'Colour ' + (custom + 1);
   const pal = $('#cpPalette'); pal.replaceChildren();
   PALETTE.forEach(hex => pal.append(h('button', {type:'button', style:'--c:' + hex, title:hex, 'aria-label':'Use ' + hex, onclick:() => cpSet(parseHex(hex))})));
-  cpSet([47, 111, 214]);
+  cpSet(editing ? parseHex(editing.hex) : [47, 111, 214]);
+  if (editing) cpPlace();
   $('#colorDlg').showModal();
   $('#cpName').select();
 }
@@ -606,11 +619,21 @@ function openColourPicker(done){
 });
 $('#cpHex').addEventListener('input', e => { const rgb = parseHex(e.target.value); if (rgb) cpSet(rgb, 'hex'); });
 $('#cpCancel').onclick = () => $('#colorDlg').close();
+// Moving takes effect at once, so the tag list behind the picker can be watched re-ordering.
+const cpMoveBy = by => { moveColour(data, cp.edit, by); changed(); renderTagMgr(); cpPlace(); };
+$('#cpEarlier').onclick = () => cpMoveBy(-1);
+$('#cpLater').onclick = () => cpMoveBy(1);
 $('#colorForm').onsubmit = e => {
   e.preventDefault();
   const rgb = parseHex($('#cpHex').value);
   if (!rgb){ $('#cpHex').setCustomValidity('Enter a hex colour such as #2f6fd6'); $('#cpHex').reportValidity(); return; }
   if (!$('#colorForm').reportValidity()) return;
+  if (cp.edit){
+    editColour(data, cp.edit, {name:$('#cpName').value, hex:rgbToHex(...rgb)});
+    changed(); renderTagMgr();
+    $('#colorDlg').close();
+    return;
+  }
   const col = {id:'c_' + uid(), name:$('#cpName').value.trim(), hex:rgbToHex(...rgb)};
   data.colors.push(col);
   changed(); renderTagMgr();

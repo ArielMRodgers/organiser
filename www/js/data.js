@@ -1,6 +1,6 @@
 export const DEFAULT_COLORS = [
   {id:'black',  name:'Black',  hex:'#1a1a1a'},
-  {id:'white',  name:'White',  hex:'#ffffff'},
+  {id:'white',  name:'Off-white', hex:'#f2efe8'},
   {id:'yellow', name:'Yellow', hex:'#f2c200'},
   {id:'green',  name:'Green',  hex:'#2e9e55'},
   {id:'red',    name:'Red',    hex:'#d64040'},
@@ -18,12 +18,17 @@ export function parseHex(str){
 }
 function normColors(o){
   const obj = o && !Array.isArray(o);
-  const colors = DEFAULT_COLORS.map(c => ({...c}));
+  // The saved list's order and any edits to built-in colours are kept; a built-in missing from it comes back at the end.
+  const colors = [];
   (obj && Array.isArray(o.colors) ? o.colors : []).forEach(c => {
     const rgb = c && typeof c.id === 'string' && parseHex(c.hex);
     if (!rgb || colors.some(x => x.id === c.id)) return;
-    colors.push({id:c.id, name:String(c.name || 'Colour'), hex:rgbToHex(...rgb)});
+    const col = {id:c.id, name:String(c.name || 'Colour'), hex:rgbToHex(...rgb)};
+    // Pure white was the old built-in default and hard on the eyes; it couldn't be chosen by hand before 2.1.0.
+    if (col.id === 'white' && col.hex === '#ffffff') Object.assign(col, DEFAULT_COLORS.find(d => d.id === 'white'));
+    colors.push(col);
   });
+  DEFAULT_COLORS.forEach(d => { if (!colors.some(c => c.id === d.id)) colors.push({...d}); });
   const tagColors = {}, tc = obj && o.tagColors && typeof o.tagColors === 'object' ? o.tagColors : {};
   Object.keys(tc).forEach(k => { if (colors.some(c => c.id === tc[k])) tagColors[k.toLowerCase()] = tc[k]; });
   return {colors, tagColors};
@@ -57,6 +62,20 @@ export function normalize(o){
       return item;
     })
   };
+}
+export function editColour(data, id, {name, hex}){
+  const rgb = parseHex(hex), c = data.colors.find(x => x.id === id);
+  if (!rgb) throw new Error('Enter a hex colour such as #2f6fd6');
+  if (!c) throw new Error('That colour no longer exists');
+  c.name = String(name || '').trim() || c.name;
+  c.hex = rgbToHex(...rgb);
+}
+export function moveColour(data, id, by){
+  const i = data.colors.findIndex(c => c.id === id);
+  const j = Math.max(0, Math.min(data.colors.length - 1, i + by));
+  if (i < 0 || i === j) return;
+  const [c] = data.colors.splice(i, 1);
+  data.colors.splice(j, 0, c);
 }
 export function parse(text){ try { return normalize(JSON.parse(text)); } catch(e){ return null; } }
 

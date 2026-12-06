@@ -102,3 +102,33 @@ test('normalize keeps review fields', async () => {
   assert.equal('from' in bad, false);
   assert.equal('reviewTagColors' in bad, false);
 });
+
+test('built-in pure white loads as off-white; a white the user set stays', async () => {
+  const { normalize } = await import('../www/js/data.js');
+  const a = normalize({ items: [], colors: [{ id: 'white', name: 'White', hex: '#ffffff' }] });
+  assert.deepEqual(a.colors.find(c => c.id === 'white'), { id: 'white', name: 'Off-white', hex: '#f2efe8' });
+  const b = normalize({ items: [], colors: [{ id: 'white', name: 'Snow', hex: '#fafafa' }] });
+  assert.deepEqual(b.colors.find(c => c.id === 'white'), { id: 'white', name: 'Snow', hex: '#fafafa' });
+  assert.equal(normalize({ items: [] }).colors.find(c => c.id === 'white').hex, '#f2efe8');
+});
+
+test('saved colour order and edited built-in colours are kept; missing built-ins come back at the end', async () => {
+  const { normalize } = await import('../www/js/data.js');
+  const d = normalize({ items: [], colors: [{ id: 'c_x', name: 'Purple', hex: '#800080' }, { id: 'red', name: 'Crimson', hex: '#990000' }, { id: 'black', name: 'Black', hex: '#1a1a1a' }] });
+  assert.deepEqual(d.colors.map(c => c.id), ['c_x', 'red', 'black', 'white', 'yellow', 'green', 'blue']);
+  assert.deepEqual(d.colors[1], { id: 'red', name: 'Crimson', hex: '#990000' });
+});
+
+test('editColour changes name and hex; moveColour shifts within bounds', async () => {
+  const { normalize, editColour, moveColour } = await import('../www/js/data.js');
+  const d = normalize({ items: [] });
+  editColour(d, 'black', { name: ' Navy ', hex: '#1e3a8a' });
+  assert.deepEqual(d.colors[0], { id: 'black', name: 'Navy', hex: '#1e3a8a' });
+  assert.throws(() => editColour(d, 'black', { name: 'X', hex: 'nope' }));
+  moveColour(d, 'black', 1);
+  assert.deepEqual(d.colors.slice(0, 2).map(c => c.id), ['white', 'black']);
+  moveColour(d, 'white', -1);
+  assert.equal(d.colors[0].id, 'white');
+  moveColour(d, 'blue', 1);
+  assert.equal(d.colors.at(-1).id, 'blue');
+});

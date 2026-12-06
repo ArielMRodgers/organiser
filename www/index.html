@@ -89,7 +89,7 @@
     <h2>Manage tags</h2>
     <div>
       <div class="picshead"><strong>Colours</strong><button class="btn small" id="newColor" type="button">New colour</button></div>
-      <p class="hint">Tags are grouped by colour in the order shown here.</p>
+      <p class="hint">Tags are grouped by colour in the order shown here. Tap a colour to change it or move it.</p>
       <div class="colorlist" id="colorList"></div>
     </div>
     <div id="tagMgr"></div>
@@ -145,7 +145,7 @@
 
 <dialog id="colorDlg">
   <form id="colorForm">
-    <h2>New colour</h2>
+    <h2 id="cpTitle">New colour</h2>
     <div class="cpreview"><span id="cpSwatch"></span><span id="cpChip" class="chip coloured">Sample tag</span></div>
     <label>Name<input type="text" id="cpName" required autocomplete="off"></label>
     <div>
@@ -158,9 +158,14 @@
       <label>Blue<span class="rgbrow"><input type="range" id="cpB" min="0" max="255"><input type="number" id="cpBn" min="0" max="255" inputmode="numeric"></span></label>
     </div>
     <label>Hex<input type="text" id="cpHex" maxlength="7" autocomplete="off" spellcheck="false" placeholder="#RRGGBB"></label>
+    <div class="row cpmove" id="cpMove" hidden>
+      <button type="button" class="btn small" id="cpEarlier">Move earlier</button>
+      <span class="hint" id="cpPlace"></span>
+      <button type="button" class="btn small" id="cpLater">Move later</button>
+    </div>
     <div class="row">
       <button type="button" class="btn" id="cpCancel">Cancel</button>
-      <button type="submit" class="btn primary">Add colour</button>
+      <button type="submit" class="btn primary" id="cpSave">Add colour</button>
     </div>
   </form>
 </dialog>

@@ -16,7 +16,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
 
-header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;z-index:10}
 .hrow{display:flex;gap:10px;align-items:center;max-width:1100px;width:100%;margin:0 auto}
 .hrow h1{flex:1}
 #search{flex:1;min-width:0;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:inherit}
@@ -31,7 +31,7 @@ h1{font:600 1.5rem/1.2 var(--head);margin:0;cursor:pointer}
 .btn.small{min-height:32px;padding:4px 10px;font-size:.9rem}
 
 main{display:grid;grid-template-columns:270px 1fr;gap:20px;max-width:1100px;margin:0 auto;padding:20px 16px 80px}
-aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;align-self:start;position:sticky;top:calc(var(--headh, 0px) + 12px);max-height:calc(100vh - var(--headh, 0px) - 24px);overflow:auto}
 aside h2{font:600 1.1rem var(--head);margin:0}
 .sidehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .tagbox{display:flex;flex-wrap:wrap;gap:6px}
@@ -175,11 +175,13 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fab{position:fixed;right:calc(20px + var(--sar));bottom:calc(20px + var(--sab));width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:2rem;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:pointer;z-index:5}
 
 /* Fixed above everything except open dialogs (top layer), and ignores taps so the app stays usable. */
+/* A black strip behind the phone's back/home buttons so they stay visible over any theme. Height is 0 where there are no buttons (PC).
+   Full-screen dialogs sit in the top layer, above body, so they draw their own. */
+body::before,dialog.read[open]::after,dialog.strip[open]::after,dialog#lightbox[open]::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(--sab);background:#000;z-index:30;pointer-events:none}
 body.unsaved::after{content:"";position:fixed;top:var(--sat);right:var(--sar);bottom:var(--sab);left:var(--sal);border:4px solid var(--danger);pointer-events:none;z-index:20}
 #unsaved{background:var(--danger);color:var(--accent-ink);padding:calc(6px + var(--sat)) calc(16px + var(--sar)) 6px calc(16px + var(--sal));text-align:center}
 #unsaved button{border:0;background:none;color:inherit;font:600 1rem var(--body);cursor:pointer;min-height:32px}
 #unsaved p{margin:4px 0 2px;font-size:.9rem}
-body.unsaved header{padding-top:12px}
 
 .card h3 .pencil{position:relative;flex:none;border:0;background:none;color:var(--muted);padding:0;font-size:inherit;line-height:1;height:1.3em;display:inline-flex;align-items:center;cursor:pointer}
 /* Keeps a finger-sized tap area without the button taking up any room. */
@@ -244,3 +246,9 @@ dialog.strip .row{display:flex;gap:8px;align-items:center}
 .pbar{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:.9em}
 .ptrack{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:4px}
 .pfill{height:100%;background:var(--accent);width:0;transition:width .3s}
+
+.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85em;margin:6px 2px}
+.divider::before,.divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+.cedit{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:28px}
+.cedit:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.cpmove{align-items:center;justify-content:space-between}
