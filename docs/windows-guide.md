@@ -95,6 +95,44 @@ Until sync exists, **edit on one device at a time**, and move the library across
 
 **Why Replace, not Merge:** Merge doesn't know about deletions. A note you deleted on one device would come back from the other device's copy. Merge is safe only for adding notes from a file you know is newer in every way. The sync round will fix this properly.
 
+## 4a. Sharing with someone nearby
+
+Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.
+
+1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
+2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
+3. Everyone nearby with Share on appears in the list. Tap a person to pick them. You can pick several.
+4. Send:
+   - **One note:** the arrow next to its pencil.
+   - **By tags:** open Tags, pick tags, then **Send N notes**. It uses the same any/all rule as the filter.
+   - **Everything:** **Send everything** on the Tags page.
+5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept** or **Decline**.
+6. A progress bar shows at the bottom on both sides.
+7. Press **Stop sharing** when you're done. A transfer that's already running still finishes.
+
+**Links.** Each person shows the ways you can reach them (Nearby, Wi-Fi, Bluetooth). The fastest is used unless you tap another one. The estimate shows how long the whole library would take over the chosen link. Links that can't be used are listed under the people with the reason.
+
+**Updates.** If one of you has a newer version, the older one is told. Phone to phone, the newer phone can send the app itself. Otherwise you get a link to the download page.
+
+### Notes to review
+
+Received notes never go straight into your library. They wait in **☰ → Notes to review** (the number shows how many).
+
+- Notes that are exactly the same as one you have are skipped.
+- If the same person sends a note again before you've reviewed it, the new copy replaces the waiting one.
+- Open a note to **Approve**, **Edit** or **Delete** it. If it matches one of yours (same title, or it started as your note), you choose **Replace mine** or **Rename**. **View mine** shows your version with text you can copy. You're warned when yours is newer.
+- Tap a new tag on a note to rename it, for that note or for all of them.
+- Tags you already have keep your colours. New tags take the sender's colours.
+- **Approve all** lists every note it will overwrite before it does anything. **Delete all** clears the pile.
+
+**Import / Export** (☰ menu) also work with the review pile: **Import for review** puts a file's notes in the pile instead of your library, and title clashes from a Merge go there too. **Export** lets you build a selection and save just those notes.
+
+**On the PC:**
+- The first time you press Share, **Windows Firewall** asks whether Organiser may use the network. Tick **Private networks** and click **Allow**. Without it, phones can't find the PC over Wi-Fi.
+- Wi-Fi sharing needs both devices on the same network. Guest networks and some work networks block it.
+- Bluetooth works only if the PC has Bluetooth and it's on. The PC looks for phones with Share on every 10 seconds.
+- Minimising the app doesn't stop sharing.
+
 ## 5. What to back up
 
 - Your library: copy `Documents\Organiser\library.json` (or use Export) somewhere safe now and then. A data folder inside Google Drive or Dropbox does this automatically.

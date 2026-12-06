@@ -132,6 +132,44 @@ git push origin main v1.0.1
 
 Expected: the build runs, and the Releases page gets `organiser-1.0.1.apk`. Download it the same way as step 6 and tap **Install**. It installs over the old version, and your notes stay.
 
+## Sharing with someone nearby
+
+Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.
+
+1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
+2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
+3. Everyone nearby with Share on appears in the list. Tap a person to pick them. You can pick several.
+4. Send:
+   - **One note:** the arrow next to its pencil.
+   - **By tags:** open Tags, pick tags, then **Send N notes**. It uses the same any/all rule as the filter.
+   - **Everything:** **Send everything** on the Tags page.
+5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept** or **Decline**.
+6. A progress bar shows at the bottom on both sides.
+7. Press **Stop sharing** when you're done. A transfer that's already running still finishes.
+
+**Links.** Each person shows the ways you can reach them (Nearby, Wi-Fi, Bluetooth). The fastest is used unless you tap another one. The estimate shows how long the whole library would take over the chosen link. Links that can't be used are listed under the people with the reason.
+
+**Updates.** If one of you has a newer version, the older one is told. Phone to phone, the newer phone can send the app itself. Otherwise you get a link to the download page.
+
+## Notes to review
+
+Received notes never go straight into your library. They wait in **☰ → Notes to review** (the number shows how many).
+
+- Notes that are exactly the same as one you have are skipped.
+- If the same person sends a note again before you've reviewed it, the new copy replaces the waiting one.
+- Open a note to **Approve**, **Edit** or **Delete** it. If it matches one of yours (same title, or it started as your note), you choose **Replace mine** or **Rename**. **View mine** shows your version with text you can copy. You're warned when yours is newer.
+- Tap a new tag on a note to rename it, for that note or for all of them.
+- Tags you already have keep your colours. New tags take the sender's colours.
+- **Approve all** lists every note it will overwrite before it does anything. **Delete all** clears the pile.
+
+**Import / Export** (☰ menu) also work with the review pile: **Import for review** puts a file's notes in the pile instead of your library, and title clashes from a Merge go there too. **Export** lets you build a selection and save just those notes.
+
+**On the phone:**
+- The first time, Android asks for **Nearby devices** (and on Android 17, **Local network**) and notifications. If you refuse one, sharing still works over the links that are left, and the panel says why the others are missing.
+- If Bluetooth or Wi-Fi is off, the app asks you to turn it on. Nearby won't do it by itself.
+- Leaving the app stops sharing, but a transfer that's already running carries on with a notification until it's done.
+- Phone to phone uses Nearby (needs Google Play services). To a PC it uses Wi-Fi when you're both on the same network, otherwise Bluetooth (the PC connects to the phone).
+
 ## Backups
 
 Tap **Export** in the app and the Android share sheet opens. Send the file to Drive, email or Dropbox. It's the same format as before, so any backup can be imported again with **Import**.
