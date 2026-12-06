@@ -90,10 +90,11 @@ test('backfillEditedBy fills only missing names and keeps updated', () => {
 
 test('normalize keeps review fields', async () => {
   const { normalize } = await import('../www/js/data.js');
-  const ok = normalize({ items: [{ title: 'x', review: true, from: 'Sam QX4', sentUpdated: 5, reviewTagColors: { kicks: { name: 'Red', hex: '#D64040' }, bad: { name: 'B', hex: 'nope' } } }] }).items[0];
+  const ok = normalize({ items: [{ title: 'x', review: true, from: 'Sam QX4', srcId: 's1', sentUpdated: 5, reviewTagColors: { kicks: { name: 'Red', hex: '#D64040' }, bad: { name: 'B', hex: 'nope' } } }] }).items[0];
   assert.equal(ok.review, true);
   assert.equal(ok.from, 'Sam QX4');
   assert.equal(ok.sentUpdated, 5);
+  assert.equal(ok.srcId, 's1');
   assert.deepEqual(ok.reviewTagColors, { kicks: { name: 'Red', hex: '#d64040' } });
   const bad = normalize({ items: [{ title: 'x', review: 'yes', sentUpdated: 'x', from: '' }] }).items[0];
   assert.equal('review' in bad, false);

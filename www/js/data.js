@@ -50,6 +50,7 @@ export function normalize(o){
       if (x.review === true) item.review = true;
       if (typeof x.from === 'string' && x.from.trim()) item.from = x.from.trim();
       if (Number.isFinite(x.sentUpdated)) item.sentUpdated = x.sentUpdated;
+      if (typeof x.srcId === 'string' && x.srcId) item.srcId = x.srcId;
       const rtc = x.reviewTagColors && typeof x.reviewTagColors === 'object' ? Object.entries(x.reviewTagColors)
         .filter(([, c]) => c && parseHex(c.hex)).map(([k, c]) => [key(k), {name:String(c.name || 'Colour'), hex:rgbToHex(...parseHex(c.hex))}]) : [];
       if (rtc.length) item.reviewTagColors = Object.fromEntries(rtc);
