@@ -1,6 +1,6 @@
 # Organiser: current state
 
-**Updated:** 2026-12-06
+**Updated:** 2026-12-06 (v2.0.0 local sharing built)
 
 ## What it is
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
@@ -16,7 +16,30 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 
 - **v1.3.0 (on main, not yet released):** decluttered header. Row 1: library name, then save light and ☰ at the far right. Row 2: a "Filter" box with a Tags button at its right (phone only). On the phone, Tags opens a full-screen tags page with a big ✓ at the bottom centre (back also closes it); on wide screens the tags stay as a side panel. The card edit pencil is now title-sized with no box (the tap area is still finger-sized). ☰ → Colours opens a small strip docked at the bottom (non-modal, so the app is a live preview behind it): pick Background, Cards, Text or Accent from 16 presets or Custom R/G/B sliders; the rest (faint text, lines, chips, button text) is mixed from those four (`www/js/theme.js`). Saved per device in localStorage `organiser-theme`, used day and night; Reset returns to automatic light/dark. Warns when text contrast drops below 4.5:1. The ☰ menu holds Settings, Import, Export and Sort. "All changes saved" text gone (the light's tooltip says it). A failed save (or an unreadable library) gives the whole app a red border and a "Changes not saved" bar at the top; tapping it shows the reason; it clears on the next successful save. Add item is a round + button bottom right. The item count shows only while searching or filtering; the note count and picture size moved into Settings.
 
+- **v2.0.0 (branch `feature/local-sharing`, not merged or released):** local sharing. Share (header) shows "You appear as Name ABC" and the people nearby; pick people, then send one note (arrow by the pencil), by tags, or everything. The receiver accepts or declines (count, size, how many are identical); progress bars at the bottom on both sides. Links: phone to phone Nearby Connections; anything with a PC uses Wi-Fi (mDNS + TCP, `desktop/lan.js` and `LanLink.java`) or Bluetooth (phone is the GATT peripheral, PC the Web Bluetooth central). Encrypted end to end (ECDH P-256, AES-GCM, `www/js/share/`). Received notes go to **Notes to review** (same library, `review` flag): approve, edit, delete, replace mine / rename, approve all with an overwrite list. Titles are unique (case-insensitive). Import / Export menu: import into library (Replace/Merge, clashes to review), import for review, export a selection. Android plugin `LocalShare` in `android/app/src/main/java/nz/ariel/organiser/share/`; background transfers keep a notification via `ShareService`. Spec: `docs/superpowers/specs/2026-12-06-local-sharing-design.md`; plan: `docs/superpowers/plans/2026-12-06-local-sharing.md`.
+
+## v2.0.0 on-device checklist (not yet done)
+- [ ] Phone ↔ phone over Nearby (needs a second phone with the app): find each other, send one note, tags, everything; accept and decline.
+- [ ] Phone ↔ PC over Wi-Fi (same network): both directions, into the review pile.
+- [ ] Phone ↔ PC over Bluetooth (PC with Bluetooth on; Wi-Fi off on one side to force it).
+- [ ] Permission prompts on Android 15 (Redmi): Nearby devices, notifications; refuse one and check the panel names the missing link.
+- [ ] Background transfer: send everything, switch apps; the notification shows time left and the transfer finishes.
+- [ ] Update offer: an older APK on one phone is offered the newer one, installs from the received file.
+- [ ] Windows Firewall prompt on first Share; allow Private networks.
+- [ ] Review: Approve all overwrite list, Replace mine, Rename, View mine, new-tag colours notice.
+
 ## Known minor issues (deferred)
+- v2.0.0 sharing (from the final review, deferred):
+  - Changing your name reaches sharing only after restarting the app.
+  - Opening the APK installer pauses the app and stops sharing.
+  - One session key for both directions, with no sequence number (a man in the middle could replay messages).
+  - The 3-letter code can be ground deliberately; a lookalike name plus code still fools a person.
+  - An import finishing while a transfer arrives can drop the arriving notes (narrow window).
+  - Unguarded `splice(indexOf)` in `app.js` (review delete) and `review.js` approve-replace.
+  - A failed Wi-Fi start on the PC leaves it undiscoverable until restart.
+  - The update prompt repeats on every new connection from a newer peer.
+  - A merge import can bring in duplicate titles from inside the file (the duplicates notice shows them).
+  - A copied advert can knock the real person's Wi-Fi link out of the list for that session (no notes reach the copier).
 - Camera photos leave full-size JPEGs in the app's Pictures folder.
 - Failed saves retry only on the next edit or pause.
 
@@ -27,6 +50,7 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
+0. Ariel: decide on merging `feature/local-sharing` into main, the push and the `v2.0.0` tag (v1.3.0 on main is also not yet pushed/tagged). Then the v2.0.0 checklist above.
 1. Ariel: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
    - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name = Ariel fills all 92 notes.
    - v1.3.0 Colours: with a dark custom background, check the phone's status bar icons are still visible (they follow the system theme, not the app colours).

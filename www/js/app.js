@@ -1,10 +1,22 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse} from './data.js';
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
+import {titleError, findDuplicateTitles, liveItems} from './titles.js';
+import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
+import {matchFor, planApproveAll, approve, approveAll, renamePileTag, addToPile} from './review.js';
+import {tagColourMap, cleanIncoming} from './transfer.js';
+import {deviceIdentity} from './share/crypto.js';
+import {createShareSession} from './share/session.js';
+import {APP_VERSION} from './version.js';
 import {initPlatform} from './platform.js';
 import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
+// The back button closes the dialog opened last, whatever its place in the page.
+for (const fn of ['show', 'showModal']){
+  const orig = HTMLDialogElement.prototype[fn];
+  HTMLDialogElement.prototype[fn] = function(){ this.dataset.openedAt = performance.now(); return orig.call(this); };
+}
 applyTheme(loadTheme());
 const platform = await initPlatform();
 
@@ -89,31 +101,87 @@ function changed(){
 platform.onPause(() => saver.flush());
 
 /* ---------- export / import ---------- */
-$('#exportBtn').onclick = () => {
-  $('#menuDlg').close();
-  platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
+let toastTimer = null;
+function notify(text, action){
+  clearTimeout(toastTimer);
+  $('#toastText').textContent = text;
+  $('#toastAct').hidden = !action;
+  if (action){ $('#toastAct').textContent = action.label; $('#toastAct').onclick = () => { $('#toast').hidden = true; action.run(); }; }
+  $('#toast').hidden = false;
+  if (!action) toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
+}
+$('#toastClose').onclick = () => { $('#toast').hidden = true; };
+
+let importMode = 'library', importName = '';
+const notes = n => n + (n === 1 ? ' note' : ' notes');
+const pickImport = m => { importMode = m; $('#ioDlg').close(); $('#importFile').click(); };
+$('#menuIo').onclick = () => { $('#menuDlg').close(); $('#ioDlg').showModal(); };
+$('#ioCancel').onclick = () => $('#ioDlg').close();
+$('#ioImport').onclick = () => pickImport('library');
+$('#ioReview').onclick = () => pickImport('review');
+$('#ioExport').onclick = () => {
+  $('#ioDlg').close();
+  if (mode === 'share'){ notify('Stop sharing first.'); return; }
+  setMode('export');
 };
-$('#importBtn').onclick = () => { $('#menuDlg').close(); $('#importFile').click(); };
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const incoming = parse(await f.text());
   if (!incoming){ alert('That file is not valid organiser data.'); return; }
+  importName = f.name;
+  if (importMode === 'review'){
+    const r = await importForReview(data, incoming, f.name);
+    changed();
+    notify(notes(r.added + r.replaced) + ' added to Notes to review' + (r.identical ? '. Skipped ' + notes(r.identical) + ' you already have.' : '.'));
+    return;
+  }
   pendingImport = incoming;
   $('#importMsg').textContent = incoming.items.length + ' items found in ' + f.name + '. Merge adds them to what you have (newer edits win). Replace swaps everything.';
   $('#importDlg').showModal();
 };
 $('#impCancel').onclick = () => { pendingImport = null; $('#importDlg').close(); };
-$('#impReplace').onclick = () => { data = pendingImport; pendingImport = null; $('#importDlg').close(); sel.clear(); changed(); };
-$('#impMerge').onclick = () => {
-  data = mergeData(data, pendingImport);
-  pendingImport = null; $('#importDlg').close(); changed();
+async function finishImport(mode){
+  const r = await importInto(data, pendingImport, mode, importName);
+  data = r.data; pendingImport = null; $('#importDlg').close();
+  if (mode === 'replace') sel.clear();
+  changed(); showDuplicates();
+  if (r.toReview) notify(notes(r.toReview) + ' with titles you already use went to Notes to review.');
+}
+$('#impReplace').onclick = () => finishImport('replace');
+$('#impMerge').onclick = () => finishImport('merge');
+
+/* ---------- export mode ---------- */
+let mode = null, picked = new Set();
+function setMode(m){
+  mode = m;
+  if (m === 'export') picked = new Set();
+  $('#exportBar').hidden = m !== 'export';
+  render();
+}
+$('#exportAll').onclick = () => { liveItems(data).forEach(i => picked.add(i.id)); render(); };
+$('#exportCancel').onclick = () => setMode(null);
+$('#exportSave').onclick = () => {
+  if (!picked.size){ notify('Pick some notes first.'); return; }
+  platform.exportBackup(selectionBackup(data, picked)).then(() => setMode(null), e => alert('Could not export: ' + e.message));
 };
+function renderModeBits(){
+  if (mode === 'share' && anyNominated()){
+    const showing = taggedItems(data, sel, matchAll), all = liveItems(data);
+    $('#sideActs').replaceChildren(...[
+      sel.size ? h('button', {class:'btn small primary', type:'button', onclick:() => sendNotes(showing)}, 'Send ' + notes(showing.length)) : null,
+      h('button', {class:'btn small', type:'button', onclick:() => sendNotes(all)}, 'Send everything (' + notes(all.length) + ')')].filter(Boolean));
+  } else if (mode === 'export'){
+    $('#exportCount').textContent = picked.size + (picked.size === 1 ? ' note selected' : ' notes selected');
+    const showing = taggedItems(data, sel, matchAll);
+    $('#sideActs').replaceChildren(h('button', {class:'btn small', type:'button', onclick:() => { showing.forEach(i => picked.add(i.id)); render(); }}, 'Add all showing (' + showing.length + ')'));
+  } else $('#sideActs').replaceChildren();
+}
 
 /* ---------- tags ---------- */
 function tagList(){
   const m = new Map();
-  data.items.forEach(it => it.tags.forEach(t => {
+  liveItems(data).forEach(it => it.tags.forEach(t => {
     const k = key(t);
     if (!m.has(k)) m.set(k, {key:k, name:t, count:0});
     m.get(k).count++;
@@ -125,10 +193,7 @@ function toggle(k){ sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
 /* ---------- rendering ---------- */
 function visible(){
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const ks = [...sel];
-  const r = data.items.filter(it => {
-    const have = it.tags.map(key);
-    if (ks.length && !(matchAll ? ks.every(k => have.includes(k)) : ks.some(k => have.includes(k)))) return false;
+  const r = taggedItems(data, sel, matchAll).filter(it => {
     if (words.length){
       const hay = (it.title + ' ' + it.notes + ' ' + it.tags.join(' ')).toLowerCase();
       if (!words.every(w => hay.includes(w))) return false;
@@ -179,10 +244,13 @@ function render(){
   }
 
   const items = visible();
-  $('#count').textContent = query || sel.size ? items.length + ' of ' + data.items.length + (data.items.length === 1 ? ' item' : ' items') : '';
+  const live = liveItems(data);
+  $('#count').textContent = query || sel.size ? items.length + ' of ' + live.length + (live.length === 1 ? ' item' : ' items') : '';
+  renderModeBits();
+  renderReviewCount();
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
-  if (!data.items.length){
+  if (!live.length){
     list.append(firstRun
       ? h('div', {class:'empty'}, h('p', {}, 'Welcome. Bring in your existing notes to get started.'),
           h('button', {class:'btn primary', type:'button', onclick:() => $('#importFile').click()}, 'Import existing data'))
@@ -193,6 +261,10 @@ function render(){
   items.forEach(it => list.append(
     h('article', {class:'card'},
       h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
+        mode === 'share' && anyNominated() ? h('button', {class:'pick shareit', type:'button', 'aria-label':'Send this note', title:'Send this note',
+          onclick:() => sendNotes([it])}, '\u2197') : null,
+        mode === 'export' ? h('button', {class:'pick', type:'button', 'aria-pressed':String(picked.has(it.id)), 'aria-label':'Include in export', title:'Include in export',
+          onclick:() => { picked.has(it.id) ? picked.delete(it.id) : picked.add(it.id); render(); }}, picked.has(it.id) ? '\u2713' : '+') : null,
         h('button', {class:'pencil', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
       it.tags.length ? h('div', {class:'chips thin'}, sortTagsByColour(it.tags).map(t => tagChip(t, {on:sel.has(key(t)), onclick:() => toggle(key(t))}))) : null,
       gallery(it),
@@ -210,8 +282,10 @@ function pencil(){
   return svg;
 }
 let rd = {it:null, i:0, paras:[]};
-function openRead(it){
+function openRead(it, reviewing){
   rd = {it, i:0, paras:splitParagraphs(it.notes)};
+  $('#readNav').hidden = !!reviewing;
+  $('#reviewBar').hidden = $('#reviewInfo').hidden = !reviewing;
   $('#readTitle').textContent = it.title;
   $('#readPics').replaceChildren(...it.images.map((src, i) =>
     h('button', {class:'thumb', type:'button', 'aria-label':'Open picture ' + (i + 1), onclick:() => openLightbox(it.id, i)}, h('img', {src, alt:it.title + ', picture ' + (i + 1)}))));
@@ -219,9 +293,9 @@ function openRead(it){
   $('#readText').replaceChildren(...(rd.paras.length
     ? rd.paras.map((p, i) => h('p', {onclick:() => readGo(i)}, p))
     : [h('p', {class:'hint'}, 'No text in this note.')]));
-  $('#readDlg').showModal();
+  if (!$('#readDlg').open) $('#readDlg').showModal();
   readGo(0, true);
-  platform.keepAwake(true);
+  if (reviewing) renderReviewBar(it); else awake('read', true);
 }
 function readGo(i, instant){
   const n = rd.paras.length;
@@ -238,7 +312,7 @@ function readGo(i, instant){
 $('#readPrev').onclick = () => readGo(rd.i - 1);
 $('#readNext').onclick = () => readGo(rd.i + 1);
 $('#readClose').onclick = () => $('#readDlg').close();
-$('#readDlg').addEventListener('close', () => platform.keepAwake(false));
+$('#readDlg').addEventListener('close', () => awake('read', false));
 $('#readDlg').addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); readGo(rd.i + 1); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); readGo(rd.i - 1); }
@@ -378,6 +452,7 @@ function openEdit(item, presetTags){
   editing = {id:item ? item.id : null, tags:item ? [...item.tags] : [...(presetTags || [])], images:item ? [...item.images] : [], busy:false};
   $('#editHead').textContent = item ? 'Edit item' : 'New item';
   $('#fTitle').value = item ? item.title : '';
+  $('#titleErr').hidden = true;
   $('#fNotes').value = item ? item.notes : '';
   $('#fTag').value = '';
   $('#delBtn').hidden = !item;
@@ -392,6 +467,12 @@ function saveEdit(again){
   if (editing.busy){ $('#picMsg').textContent = 'Still shrinking pictures. Save again in a moment.'; return; }
   addTagsFromInput();
   if (!$('#editForm').reportValidity()) return;
+  const own = editing.id && data.items.find(i => i.id === editing.id);
+  // A note under review may share a title on purpose; that is settled when it is approved.
+  const clash = own && own.review ? null : titleError(data.items, $('#fTitle').value, editing.id || null);
+  $('#titleErr').textContent = clash || '';
+  $('#titleErr').hidden = !clash;
+  if (clash){ $('#fTitle').focus(); return; }
   const now = Date.now();
   const title = $('#fTitle').value.trim(), notes = $('#fNotes').value, tags = [...editing.tags], images = [...editing.images];
   const name = loadSettings().name.trim();
@@ -464,7 +545,7 @@ async function renameTag(t){
   if (!to || to === t.name) return;
   const known = tagList().find(x => x.key === key(to) && x.key !== t.key);
   const final = known ? known.name : to;
-  data.items.forEach(it => {
+  liveItems(data).forEach(it => {
     if (!it.tags.some(x => key(x) === t.key)) return;
     const out = [];
     it.tags.forEach(x => { const v = key(x) === t.key ? final : x; if (!out.some(o => key(o) === key(v))) out.push(v); });
@@ -478,7 +559,7 @@ async function renameTag(t){
 }
 function deleteTag(t){
   if (!confirm('Remove the tag "' + t.name + '" from ' + t.count + ' item(s)? The items stay.')) return;
-  data.items.forEach(it => { const n = it.tags.filter(x => key(x) !== t.key); if (n.length !== it.tags.length){ it.tags = n; it.updated = Date.now(); } });
+  liveItems(data).forEach(it => { const n = it.tags.filter(x => key(x) !== t.key); if (n.length !== it.tags.length){ it.tags = n; it.updated = Date.now(); } });
   delete data.tagColors[t.key];
   changed(); renderTagMgr();
 }
@@ -541,7 +622,7 @@ $('#tagsDone').onclick = () => $('#tagsDlg').close();
 /* ---------- misc controls ---------- */
 $('#search').oninput = e => { query = e.target.value; render(); };
 $('#catToggle').onclick = () => $('#side').classList.add('open');
-$('#tagsDone').onclick = () => $('#side').classList.remove('open');
+$('#sideDone').onclick = () => $('#side').classList.remove('open');
 $('#title').onclick = async () => {
   const t = await askText('Name for this organiser:', data.title);
   if (t){ data.title = t; changed(); }
@@ -564,14 +645,255 @@ $('#sortItems').onclick = e => {
   $('#menuDlg').close();
   render();
 };
-$('#menuSettings').onclick = () => {
-  $('#menuDlg').close();
+$('#menuSettings').onclick = () => { $('#menuDlg').close(); openSettings(); };
+function openSettings(){
+  $('#setHint').hidden = true;
   $('#setName').value = loadSettings().name;
-  const picBytes = data.items.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
-  $('#setPics').textContent = data.items.length + (data.items.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
+  const live = liveItems(data), picBytes = live.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
+  $('#setPics').textContent = live.length + (live.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
   $('#settingsDlg').showModal();
-};
+}
 $('#setCancel').onclick = () => $('#settingsDlg').close();
+
+function showDuplicates(){
+  const groups = findDuplicateTitles(data.items), box = $('#dupNotice');
+  box.hidden = !groups.length;
+  if (!groups.length) return;
+  box.replaceChildren(h('strong', {}, 'Notes with the same title:'),
+    ...groups.map(g => h('div', {}, g.map(t => '"' + t + '"').join(' / '))),
+    h('p', {class:'hint'}, 'Titles must be unique now. Rename these when you can.'),
+    h('button', {class:'btn small', type:'button', onclick:() => { box.hidden = true; }}, 'Dismiss'));
+}
+
+/* ---------- review ---------- */
+const pile = () => data.items.filter(i => i.review === true);
+function renderReviewCount(){
+  const n = pile().length;
+  $('#menuReview').hidden = !n;
+  $('#menuReview').textContent = 'Notes to review (' + n + ')';
+  $('#menuBadge').hidden = !n;
+  $('#menuBadge').textContent = n;
+}
+function colourNotice(cols, from){
+  if (!cols.length) return;
+  const seen = [...new Map(cols.map(c => [c.hex, c])).values()];
+  notify('New colour' + (seen.length > 1 ? 's' : '') + ' added: ' + seen.map(c => c.name).join(', ') + (from ? ' (from ' + from + ')' : ''),
+    {label:'Manage tags', run:() => { renderTagMgr(); $('#tagsDlg').showModal(); }});
+}
+function renderReviewList(){
+  const list = $('#reviewList'), items = pile();
+  if (!items.length){ $('#reviewDlg').close(); return; }
+  list.replaceChildren(...items.map(p => {
+    const m = matchFor(data, p), first = splitBlocks(p.notes)[0] || '';
+    return h('article', {class:'card reviewcard', onclick:() => openRead(p, true)},
+      h('h3', {}, h('span', {class:'ttl'}, p.title)),
+      p.tags.length ? h('div', {class:'chips thin'}, p.tags.map(t => tagChip(t, {}))) : null,
+      first ? h('div', {class:'notes'}, h('p', {}, first)) : null,
+      m.target ? h('p', {class:'matchline'}, 'You already have a note called "' + m.target.title + '"') : null,
+      h('div', {class:'edited'}, 'From ' + (p.from || 'unknown') + ' \u00b7 ' + formatDate(p.updated)));
+  }));
+}
+function openReview(){
+  renderReviewList();
+  if (pile().length) $('#reviewDlg').showModal();
+}
+function afterApprove(res, from){
+  $('#readDlg').close();
+  changed();
+  renderReviewCount();
+  colourNotice(res.newColours, from);
+  renderReviewList();
+}
+function renderReviewBar(p){
+  const m = matchFor(data, p), name = loadSettings().name.trim();
+  const isNew = t => !liveItems(data).some(i => i.tags.some(x => key(x) === key(t))) && !data.tagColors[key(t)];
+  const info = [h('div', {class:'chips thin'}, p.tags.map(t => tagChip(t + (isNew(t) ? ' (new)' : ''),
+    {title:isNew(t) ? 'Rename this new tag' : '', onclick:isNew(t) ? () => renameNewTag(p, t) : null})))];
+  info.push(h('p', {class:'hint'}, 'From ' + (p.from || 'unknown')));
+  if (m.target){
+    info.push(h('p', {class:'matchline'}, 'You already have a note called "' + m.target.title + '"'));
+    if (m.newer) info.push(h('p', {class:'matchline warn'}, 'Yours is newer (edited ' + formatDate(m.target.updated) + ')'));
+    if (m.clash) info.push(h('p', {class:'matchline warn'}, 'It also has the same title as "' + m.clash.title + '". Rename it first, or edit its title.'));
+    info.push(h('button', {class:'btn small', type:'button', onclick:() => openMine(m.target)}, 'View mine'));
+  }
+  $('#reviewInfo').replaceChildren(...info);
+  const act = (label, cls, run) => h('button', {class:'btn ' + cls, type:'button', onclick:run}, label);
+  const del = act('Delete', 'danger', () => { data.items.splice(data.items.indexOf(p), 1); afterApprove({newColours:[]}); });
+  const ed = act('Edit', '', () => {
+    openEdit(p);
+    $('#editDlg').addEventListener('close', () => { if (data.items.includes(p)) openRead(p, true); else afterApprove({newColours:[]}); }, {once:true});
+  });
+  const run = opts => { try { afterApprove(approve(data, p, {editorName:name, edited:false, ...opts}), p.from); } catch(e){ notify(e.message); } };
+  const rename = act('Rename', '', async () => { const t = await askText('New title for this note:', p.title); if (t) run({mode:'rename', newTitle:t}); });
+  const buttons = m.target
+    ? [del, ed, rename, act('Replace mine', 'primary', () => m.clash ? notify('Rename it first: it also matches "' + m.clash.title + '".') : run({mode:'replace'}))]
+    : [del, ed, act('Approve', 'primary', () => run({mode:'new'}))];
+  $('#reviewBar').replaceChildren(...buttons);
+}
+async function renameNewTag(p, t){
+  const to = await askText('Rename the tag "' + t + '" to:', t);
+  if (!to || to === t) return;
+  const others = pile().some(o => o !== p && o.tags.some(x => key(x) === key(t)));
+  const all = others && confirm('Rename "' + t + '" on all notes to review? Cancel renames it on this note only.');
+  renamePileTag(data, p, t, to, all);
+  changed();
+  openRead(p, true);
+}
+function openMine(it){
+  $('#mineTitle').textContent = it.title;
+  $('#mineText').replaceChildren(...(splitBlocks(it.notes).map(t => h('p', {}, t))));
+  $('#mineDlg').showModal();
+}
+$('#mineClose').onclick = () => $('#mineDlg').close();
+$('#menuReview').onclick = () => { $('#menuDlg').close(); openReview(); };
+$('#reviewClose').onclick = () => $('#reviewDlg').close();
+$('#reviewDelAll').onclick = () => {
+  if (!confirm('Delete all ' + pile().length + ' notes waiting for review? This cannot be undone.')) return;
+  data.items = data.items.filter(i => i.review !== true);
+  changed(); renderReviewCount(); $('#reviewDlg').close();
+};
+$('#reviewAll').onclick = () => {
+  const plan = planApproveAll(data);
+  if (plan.stop){ alert(plan.stop); return; }
+  if (!plan.overwrites.length){ doApproveAll(); return; }
+  $('#overList').replaceChildren(...plan.overwrites.map(o => h('li', {}, o.title + (o.newer ? ' (yours is newer)' : ''))));
+  $('#overDlg').showModal();
+};
+function doApproveAll(){
+  const res = approveAll(data, loadSettings().name.trim());
+  $('#overDlg').close();
+  afterApprove(res);
+}
+$('#overCancel').onclick = () => $('#overDlg').close();
+$('#overGo').onclick = doApproveAll;
+
+/* ---------- keeping the screen on ---------- */
+const awakeFor = new Set();
+// Read and sharing both keep the screen on; it may only sleep once neither needs it.
+function awake(reason, on){
+  const before = awakeFor.size > 0;
+  on ? awakeFor.add(reason) : awakeFor.delete(reason);
+  if ((awakeFor.size > 0) !== before) platform.keepAwake(awakeFor.size > 0);
+}
+
+/* ---------- sharing ---------- */
+const RELEASES = 'https://github.com/ArielMRodgers/organiser/releases';
+const LINK_TEXT = {'nearby-wifi':'Nearby (Wi-Fi)', nearby:'Nearby (Bluetooth)', lan:'Wi-Fi', ble:'Bluetooth'};
+let session = null, offerQueue = [];
+const bars = new Map();
+const anyNominated = () => !!session && session.people().some(p => p.nominated && !p.blocked);
+const fmtTime = s => s < 60 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min';
+$('#shareBtn').hidden = !platform.share;
+$('#shareBtn').onclick = async () => {
+  if (mode === 'share'){ $('#sharePanel').hidden = !$('#sharePanel').hidden; return; }
+  if (mode === 'export'){ notify('Finish or cancel the export first.'); return; }
+  const name = loadSettings().name.trim();
+  if (!name){ openSettings(); $('#setHint').hidden = false; return; }
+  try {
+    await platform.share.prepare();
+    if (!session){
+      const identity = await deviceIdentity(platform.identityStore);
+      session = createShareSession({transport:platform.share, identity, name, appVersion:APP_VERSION, platform:platform.kind,
+        liveItems:() => liveItems(data), onEvent:onShareEvent});
+    }
+    await session.start();
+  } catch(e){ notify('Could not start sharing: ' + e.message); return; }
+  mode = 'share';
+  awake('share', true);
+  $('#shareBtn').setAttribute('aria-pressed', 'true');
+  $('#sharePanel').hidden = false;
+  renderSharePanel();
+  render();
+};
+async function stopShare(){
+  if (mode !== 'share') return;
+  mode = null;
+  awake('share', false);
+  $('#shareBtn').setAttribute('aria-pressed', 'false');
+  $('#sharePanel').hidden = true;
+  await session.stopSharing();
+  render();
+}
+$('#shareStop').onclick = stopShare;
+// On the phone, leaving the app ends sharing; transfers already running carry on.
+if (platform.kind === 'android') platform.onPause(stopShare);
+async function renderSharePanel(){
+  if (!session) return;
+  $('#shareMe').textContent = 'You appear as ' + session.me();
+  const libBytes = new TextEncoder().encode(JSON.stringify(liveItems(data))).length;
+  const people = session.people();
+  $('#sharePeople').replaceChildren(...(people.length ? people.map(p => {
+    const status = p.blocked ? "Can't share: update needed" : p.needsUpdate === 'them' ? 'Needs update' : p.needsUpdate === 'me' ? 'Has a newer version' : '';
+    return h('div', {class:'person' + (p.nominated ? ' on' : ''), role:'listitem'},
+      h('button', {class:'pname', type:'button', 'aria-pressed':String(p.nominated), disabled:p.blocked, onclick:() => { session.nominate(p.fp, !p.nominated); renderSharePanel(); render(); }},
+        h('strong', {}, p.name + ' ' + p.code), status ? h('span', {class:'hint'}, ' \u00b7 ' + status) : null),
+      h('div', {class:'plinks'}, p.links.map(l => {
+        const k = l.link === 'nearby' && l.wifi ? 'nearby-wifi' : l.link;
+        const active = p.chosen || (p.best === 'nearby-wifi' ? 'nearby' : p.best);
+        return h('button', {class:'chip' + (l.link === active ? ' on' : ''), type:'button', 'aria-pressed':String(l.link === active), onclick:() => { session.chooseLink(p.fp, l.link); renderSharePanel(); }}, LINK_TEXT[k] || k);
+      }), h('span', {class:'hint'}, 'Whole library about ' + fmtTime(session.estimate(p.fp, libBytes)))));
+  }) : [h('p', {class:'hint'}, 'Looking for people nearby with Share on\u2026')]));
+  const links = await platform.share.links();
+  const off = Object.entries(links).filter(([, v]) => !v.ok).map(([k, v]) => LINK_TEXT[k] + ': ' + v.reason);
+  $('#shareLinks').textContent = off.length ? 'Unavailable: ' + off.join('. ') : '';
+}
+function sendNotes(items){
+  if (!items.length){ notify('Nothing to send.'); return; }
+  session.send(items, tagColourMap(data));
+}
+function bar(id, text, frac){
+  let el = bars.get(id);
+  if (!el){
+    el = h('div', {class:'pbar'}, h('span', {class:'ptext'}), h('div', {class:'ptrack'}, h('div', {class:'pfill'})));
+    bars.set(id, el); $('#progressStack').append(el);
+  }
+  el.querySelector('.ptext').textContent = text;
+  el.querySelector('.pfill').style.width = Math.round((frac || 0) * 100) + '%';
+}
+function endBar(id, text){
+  bar(id, text, 1);
+  setTimeout(() => { const el = bars.get(id); if (el){ el.remove(); bars.delete(id); } }, 4000);
+}
+function finishedText(e){
+  const name = who(e.fp), out = e.direction === 'out';
+  if (e.declined) return name + ' declined';
+  if (e.stopped) return 'Stopped: ' + e.received + ' of ' + e.total + (out ? ' sent to ' : ' received from ') + name;
+  const already = e.identical ? ' (' + e.identical + ' already there)' : '';
+  if (!e.total) return (out ? 'Nothing new to send to ' : 'Nothing new from ') + name + already;
+  return (out ? 'Sent ' + e.received + ' of ' + e.total + ' to ' + name : 'Received ' + notes(e.received) + ' from ' + name + '. See Notes to review') + already;
+}
+const who = fp => { const p = session.people().find(x => x.fp === fp); return p ? p.name + ' ' + p.code : 'them'; };
+function nextOffer(){
+  if ($('#acceptDlg').open || !offerQueue.length) return;
+  const e = offerQueue[0];
+  const same = !e.identical ? ''
+    : e.identical === e.count ? (e.count === 1 ? ' You already have it (identical), so nothing will be added.' : ' You already have all of them (identical), so nothing will be added.')
+    : ' ' + e.identical + ' of them you already have (identical) and won\'t be added.';
+  $('#acceptMsg').textContent = e.from + ' wants to send you ' + notes(e.count) + ' (' + fmtBytes(e.bytes) + ').' + same;
+  $('#acceptDlg').showModal();
+}
+const answerOffer = yes => { const e = offerQueue.shift(); $('#acceptDlg').close(); session.respond(e.transferId, yes); nextOffer(); };
+$('#acceptYes').onclick = () => answerOffer(true);
+$('#acceptNo').onclick = () => answerOffer(false);
+$('#acceptDlg').addEventListener('cancel', e => e.preventDefault());
+async function onShareEvent(e){
+  if (e.type === 'people'){ renderSharePanel(); render(); }
+  else if (e.type === 'offer'){ offerQueue.push(e); nextOffer(); }
+  else if (e.type === 'waiting') bar(e.transferId, 'Waiting for ' + e.to + '\u2026', 0);
+  else if (e.type === 'progress')
+    bar(e.transferId, (e.direction === 'out' ? 'Sending to ' : 'Receiving from ') + who(e.fp) + ' \u00b7 ' + fmtTime(e.secondsLeft) + ' left', e.done / Math.max(1, e.total));
+  else if (e.type === 'received'){
+    const c = cleanIncoming(e.items, e.colors);
+    await addToPile(data, c.items, {from:e.from, colors:c.colors});
+    changed();
+  }
+  else if (e.type === 'finished') endBar(e.transferId, finishedText(e));
+  else if (e.type === 'update'){
+    if (e.canSendApk && confirm(who(e.fp) + ' has a newer version (' + e.version + '). Get it now?')) session.requestUpdate(e.fp);
+    else if (!e.canSendApk) notify('A newer version (' + e.version + ') is available.', {label:'Download page', run:() => window.open(RELEASES, '_blank')});
+  }
+  else if (e.type === 'apk') platform.share.installApk(e.bytes).catch(err => notify('Could not install: ' + err.message));
+}
 
 /* ---------- colours ---------- */
 function applyTheme(t){
@@ -624,13 +946,15 @@ $('#settingsForm').onsubmit = e => {
 /* ---------- start ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 platform.onBack(async () => {
-  const open = [...document.querySelectorAll('dialog[open]')];
+  const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (+a.dataset.openedAt || 0) - (+b.dataset.openedAt || 0));
   if (open.length) open[open.length - 1].close();
   else if ($('#side').classList.contains('open')) $('#side').classList.remove('open');
+  else if (!$('#sharePanel').hidden) $('#sharePanel').hidden = true;
   else { await saver.flush(); platform.exit(); }
 });
 
 render();
+showDuplicates();
 if (loadError) setStatus('bad', 'Changes not saved', "Couldn't open your library (" + loadError.message + "). Changes won't be saved. Close and reopen the app.");
 else if (!loaded) setStatus('', 'Nothing saved yet');
 else setStatus('ok', loaded.source === 'main' ? 'All changes saved' : 'Opened from backup copy');

@@ -17,12 +17,18 @@
 <header>
   <div class="hrow">
     <h1 id="title" title="Click to rename">Organiser</h1>
+    <button class="btn small" id="shareBtn" type="button" aria-pressed="false" hidden>Share</button>
     <span class="dot" id="dot" role="status"></span>
-    <button class="btn icon" id="menuBtn" type="button" aria-label="Menu" aria-haspopup="menu">&#9776;</button>
+    <button class="btn icon" id="menuBtn" type="button" aria-label="Menu" aria-haspopup="menu">&#9776;<span class="badge" id="menuBadge" hidden></span></button>
   </div>
   <div class="hrow">
     <input type="search" id="search" placeholder="Filter" aria-label="Filter">
     <button class="btn" id="catToggle" type="button">Tags<span id="catCount"></span></button>
+  </div>
+  <div class="sharepanel" id="sharePanel" hidden>
+    <div class="sharehead"><span id="shareMe"></span><button class="btn small" id="shareStop" type="button">Stop sharing</button></div>
+    <div id="sharePeople" role="list"></div>
+    <p class="hint" id="shareLinks"></p>
   </div>
 </header>
 
@@ -31,11 +37,13 @@
     <div class="sidebody">
       <div class="sidehead"><h2>Tags</h2><button class="btn small" id="manageTags" type="button">Manage</button></div>
       <div id="tagList"></div>
+      <div class="sideacts" id="sideActs"></div>
     </div>
-    <button class="tagsdone" id="tagsDone" type="button" aria-label="Done">&#10003;</button>
+    <button class="tagsdone" id="sideDone" type="button" aria-label="Done">&#10003;</button>
   </aside>
 
   <section>
+    <div id="dupNotice" class="notice" hidden></div>
     <div id="filters" hidden></div>
     <p id="count"></p>
     <div id="list"></div>
@@ -50,6 +58,7 @@
   <form id="editForm">
     <h2 id="editHead">New item</h2>
     <label>Title<input type="text" id="fTitle" required autocomplete="off"></label>
+    <p class="err" id="titleErr" role="alert" hidden></p>
     <label>Notes<textarea id="fNotes"></textarea></label>
     <label>Tags
       <input type="text" id="fTag" list="tagSuggest" autocomplete="off" placeholder="Type a tag, press Enter or comma to add">
@@ -87,6 +96,40 @@
     <div class="row"><button class="btn primary" id="tagsDone" type="button">Done</button></div>
   </div>
 </dialog>
+
+<dialog id="ioDlg">
+  <div class="box">
+    <h2>Import / Export</h2>
+    <div class="iolist">
+      <button class="btn" id="ioImport" type="button">Import into my library</button>
+      <button class="btn" id="ioReview" type="button">Import for review</button>
+      <button class="btn" id="ioExport" type="button">Export&hellip;</button>
+    </div>
+    <div class="row"><button class="btn" id="ioCancel" type="button">Cancel</button></div>
+  </div>
+</dialog>
+
+<div class="modebar" id="exportBar" hidden>
+  <span id="exportCount">0 notes selected</span>
+  <button class="btn small" id="exportAll" type="button">Add whole library</button>
+  <button class="btn small" id="exportCancel" type="button">Cancel</button>
+  <button class="btn small primary" id="exportSave" type="button">Save</button>
+</div>
+
+<div class="progressstack" id="progressStack" aria-live="polite"></div>
+
+<dialog id="acceptDlg">
+  <div class="box">
+    <h2>Receive notes?</h2>
+    <p id="acceptMsg"></p>
+    <div class="row">
+      <button class="btn" id="acceptNo" type="button">Decline</button>
+      <button class="btn primary" id="acceptYes" type="button">Accept</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="btn small" id="toastAct" type="button" hidden></button><button class="btn small" id="toastClose" type="button" aria-label="Close">&times;</button></div>
 
 <dialog id="importDlg">
   <div class="box">
@@ -137,8 +180,8 @@
   <div class="menulist" role="menu">
     <button type="button" role="menuitem" id="menuSettings">Settings</button>
     <button type="button" role="menuitem" id="menuColours">Colours</button>
-    <button type="button" role="menuitem" id="importBtn">Import</button>
-    <button type="button" role="menuitem" id="exportBtn">Export</button>
+    <button type="button" role="menuitem" id="menuReview" hidden>Notes to review</button>
+    <button type="button" role="menuitem" id="menuIo">Import / Export</button>
     <div class="menusep" role="separator"></div>
     <p class="menuhead" id="sortHead">Sort</p>
     <div role="group" aria-labelledby="sortHead" id="sortItems">
@@ -174,6 +217,7 @@
 <dialog id="settingsDlg">
   <form id="settingsForm">
     <h2>Settings</h2>
+    <p class="err" id="setHint" hidden>Set your name to share. Others see it next to your code.</p>
     <label>Your name<input type="text" id="setName" autocomplete="name" placeholder="Shown as &quot;Last edited by&quot; on notes you save"></label>
     <p class="hint" id="setPics"></p>
     <div class="row">
@@ -183,6 +227,17 @@
   </form>
 </dialog>
 
+<dialog id="reviewDlg" class="read" aria-label="Notes to review">
+  <div class="readwrap">
+    <div class="readhead"><h2>Notes to review</h2><button class="btn icon" id="reviewClose" type="button" aria-label="Close">&times;</button></div>
+    <div class="row reviewacts">
+      <button class="btn" id="reviewDelAll" type="button">Delete all remaining</button>
+      <button class="btn primary" id="reviewAll" type="button">Approve all</button>
+    </div>
+    <div class="readbody" id="reviewList"></div>
+  </div>
+</dialog>
+
 <dialog id="readDlg" class="read" aria-label="Read note">
   <div class="readwrap">
     <div class="readhead"><h2 id="readTitle"></h2><button class="btn icon" id="readClose" type="button" aria-label="Close">&times;</button></div>
@@ -190,10 +245,32 @@
       <div class="readpics" id="readPics"></div>
       <div class="readtext" id="readText"></div>
     </div>
-    <div class="readnav">
+    <div class="reviewinfo" id="reviewInfo" hidden></div>
+    <div class="readnav" id="reviewBar" hidden></div>
+    <div class="readnav" id="readNav">
       <button class="btn" id="readPrev" type="button">&lsaquo; Back</button>
       <span id="readPos"></span>
       <button class="btn primary" id="readNext" type="button">Next &rsaquo;</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="mineDlg" class="read" aria-label="Your note">
+  <div class="readwrap">
+    <div class="readhead"><h2 id="mineTitle"></h2><button class="btn icon" id="mineClose" type="button" aria-label="Close">&times;</button></div>
+    <p class="hint">Your current note. Select text to copy it into the note you are reviewing.</p>
+    <div class="readbody minetext" id="mineText"></div>
+  </div>
+</dialog>
+
+<dialog id="overDlg">
+  <div class="box">
+    <h2>Approve all</h2>
+    <p>These notes of yours will be overwritten:</p>
+    <ul id="overList"></ul>
+    <div class="row">
+      <button class="btn" id="overCancel" type="button">Cancel</button>
+      <button class="btn primary" id="overGo" type="button">Overwrite and approve all</button>
     </div>
   </div>
 </dialog>

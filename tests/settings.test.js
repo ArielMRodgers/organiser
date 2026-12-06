@@ -33,3 +33,10 @@ test('saveName with an empty name does not use up the backfill', async () => {
   assert.equal(saveName(data, '', s), 0);
   assert.equal(saveName(data, 'Ariel', s), 1);
 });
+
+test('saveName backfill skips review notes', async () => {
+  const { saveName } = await import('../www/js/settings.js');
+  const data = { items: [{ id: '1', updated: 1 }, { id: '2', updated: 1, review: true }] };
+  assert.equal(saveName(data, 'Ariel', fakeStore()), 1);
+  assert.equal('editedBy' in data.items[1], false);
+});

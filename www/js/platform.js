@@ -1,6 +1,9 @@
 import { createFileStore } from './storage.js';
 import { normalize, parse } from './data.js';
 import { createWakeLock } from './wakelock.js';
+import { createBroadcastTransport } from './share/browser-transport.js';
+import { createDesktopTransport } from './share/desktop-transport.js';
+import { createNativeTransport } from './share/native-transport.js';
 
 const LEGACY_LS_KEY = 'organiser-data-v1';
 
@@ -61,6 +64,10 @@ function browserPlatform(){
   const fs = idbFs();
   return {
     native: false,
+    kind: 'browser',
+    // Each preview tab must be its own device, so its key lives in per-tab storage.
+    identityStore: sessionStorage,
+    share: typeof BroadcastChannel === 'function' ? createBroadcastTransport() : null,
     store: createFileStore(fs),
     ready: migrateLegacy(fs).catch(() => {}),
     async exportBackup(data){
@@ -78,7 +85,7 @@ function browserPlatform(){
 }
 
 function nativePlatform(cap){
-  const {Filesystem, Share, App, KeepAwake} = cap.Plugins;
+  const {Filesystem, Share, App, KeepAwake, LocalShare} = cap.Plugins;
   const opts = path => ({path, directory:'DATA'});
   const fs = {
     list: async () => (await Filesystem.readdir({path:'', directory:'DATA'})).files.map(f => typeof f === 'string' ? f : f.name),
@@ -89,6 +96,9 @@ function nativePlatform(cap){
   };
   return {
     native: true,
+    kind: 'android',
+    identityStore: localStorage,
+    share: LocalShare ? createNativeTransport(LocalShare) : null,
     store: createFileStore(fs),
     ready: Promise.resolve(),
     async exportBackup(data){
@@ -119,6 +129,9 @@ function desktopPlatform(bridge){
   return {
     native: true,
     desktop: true,
+    kind: 'desktop',
+    identityStore: localStorage,
+    share: createDesktopTransport(bridge),
     store: createFileStore(fs),
     ready: Promise.resolve(),
     async exportBackup(data){

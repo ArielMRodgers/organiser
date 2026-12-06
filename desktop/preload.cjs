@@ -22,5 +22,14 @@ contextBridge.exposeInMainWorld('organiserDesktop', {
   remove: name => call('fs:remove', name),
   exportBackup: (text, defaultName) => call('export', text, defaultName),
   onFlushRequest(handler){ flushHandler = handler; },
-  exit: () => call('exit')
+  exit: () => call('exit'),
+  lan: {
+    start: advert => call('lan:start', advert),
+    stop: () => call('lan:stop'),
+    connect: peerId => call('lan:connect', peerId),
+    send: (connId, bytes) => call('lan:send', connId, bytes),
+    close: connId => call('lan:close', connId),
+    onEvent(cb){ ipcRenderer.on('lan:event', (_e, ev, p) => cb(ev, p)); }
+  },
+  ble: {scan: exclude => call('ble:scan', exclude)}
 });
