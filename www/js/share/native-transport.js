@@ -4,7 +4,7 @@ import { toB64, fromB64 } from './protocol.js';
 export function createNativeTransport(plugin){
   const handlers = {};
   const emit = (ev, p) => (handlers[ev] || []).forEach(cb => cb(p));
-  ['found', 'lost', 'incoming', 'closed'].forEach(ev => plugin.addListener(ev, p => emit(ev, p)));
+  ['found', 'lost', 'incoming', 'closed', 'links'].forEach(ev => plugin.addListener(ev, p => emit(ev, p)));
   plugin.addListener('data', p => emit('data', {connId:p.connId, bytes:fromB64(p.data)}));
   return {
     on(ev, cb){ (handlers[ev] = handlers[ev] || []).push(cb); },

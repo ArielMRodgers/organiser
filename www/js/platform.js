@@ -77,6 +77,15 @@ function browserPlatform(){
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
+    // Says what happened, so the app can tell the user the link was copied rather than shared.
+    async shareLink(text, url){
+      if (navigator.share){
+        try { await navigator.share({title:'Organiser', text, url}); return 'shared'; }
+        catch(e){ if (e && e.name === 'AbortError') return 'cancelled'; }
+      }
+      await navigator.clipboard.writeText(text + ' ' + url);
+      return 'copied';
+    },
     onPause(cb){ document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); }); },
     onBack(){},
     exit(){},
@@ -105,6 +114,11 @@ function nativePlatform(cap){
       const {uri} = await Filesystem.writeFile({path:backupName(), directory:'CACHE', data:JSON.stringify(data, null, 2), encoding:'utf8'});
       try { await Share.share({title:'Organiser backup', files:[uri]}); }
       catch(e){ if (!/cancel/i.test(e && e.message || '')) throw e; }
+    },
+    async shareLink(text, url){
+      // The link goes inside the text: some apps keep only one of text and url.
+      try { await Share.share({title:'Organiser', text:text + ' ' + url, dialogTitle:'Share the app'}); return 'shared'; }
+      catch(e){ if (/cancel/i.test(e && e.message || '')) return 'cancelled'; throw e; }
     },
     onPause(cb){
       App.addListener('pause', cb);
@@ -137,6 +151,8 @@ function desktopPlatform(bridge){
     async exportBackup(data){
       await bridge.exportBackup(JSON.stringify(data, null, 2), backupName());
     },
+    // Electron has no share sheet on Windows, so the message goes on the clipboard to paste into an email or chat.
+    async shareLink(text, url){ await bridge.copyText(text + ' ' + url); return 'copied'; },
     onPause(cb){
       document.addEventListener('visibilitychange', () => { if (document.hidden) cb(); });
       bridge.onFlushRequest(async () => (await cb()) || {ok:true});

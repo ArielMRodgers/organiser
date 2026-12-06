@@ -94,3 +94,8 @@ export function backfillEditedBy(data, name){
   data.items.forEach(it => { if (!it.editedBy && it.review !== true){ it.editedBy = name; n++; } });
   return n;
 }
+
+// A fresh, empty copy that keeps only the library's name. The old object is left alone, so Undo can put it back.
+export function clearLibrary(data){
+  return {app:'organiser', version:1, title:data.title, colors:DEFAULT_COLORS.map(c => ({...c})), tagColors:{}, items:[]};
+}

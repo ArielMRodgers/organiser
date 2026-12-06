@@ -1,4 +1,4 @@
-import {app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell} from 'electron';
+import {app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, protocol, shell} from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -185,6 +185,8 @@ handle('fs:read', name => folder.read(name));
 handle('fs:write', (name, text) => folder.write(name, String(text)));
 handle('fs:rename', (from, to) => folder.rename(from, to));
 handle('fs:remove', name => folder.remove(name));
+// A sandboxed page can't reach the clipboard module, so copying goes through here.
+handle('clipboard', text => { clipboard.writeText(String(text)); });
 handle('export', async (text, defaultName) => {
   const {canceled, filePath} = await dialog.showSaveDialog(win, {
     title: 'Export backup',

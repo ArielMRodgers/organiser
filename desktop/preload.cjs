@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('organiserDesktop', {
   rename: (from, to) => call('fs:rename', from, to),
   remove: name => call('fs:remove', name),
   exportBackup: (text, defaultName) => call('export', text, defaultName),
+  copyText: text => call('clipboard', text),
   onFlushRequest(handler){ flushHandler = handler; },
   exit: () => call('exit'),
   lan: {

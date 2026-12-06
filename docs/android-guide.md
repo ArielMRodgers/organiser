@@ -135,6 +135,10 @@ Expected: the build runs, and the Releases page gets a new **Android installer**
 ## First open
 Three short pages show how to add, organise and share notes (**Prev**, **Next**, **Skip all**). They show once per device; **☰ → Restart tutorial** shows them again.
 
+## Share app link and Clear library
+- **☰ → Share app link** opens the phone's share sheet (email, Messages, WhatsApp...) with a short message and the download link.
+- **☰ → Clear library…** removes every note, the notes waiting for review and the tag colours; the library keeps its name. It offers **Export a backup first**. Right after clearing, **Undo** puts everything back. After that, the previous library is still in `library.bak.json` until the next change is saved: copy it somewhere safe and use Import → Replace to bring it back.
+
 ## Finding notes and tag colours
 - Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
 - Tags → Manage: tap a colour in the Colours list to change its name or shade (every tag using it changes too), or use Move earlier / Move later to change the order. Tags are listed in colour order. Built-in colours can be changed and moved but not removed.
@@ -152,6 +156,8 @@ Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or 
 5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept**, **Decline** or **Refuse…**. Refuse turns that person away for a year, a month or an hour: their offers are declined without asking you. Refused people are listed in the share panel with **Undo**.
 
 The share panel sits at the top of the page and scrolls away with the notes. While sharing, the screen has a blue outline, and a small blue arrow under the header takes you back to the panel.
+
+**Permissions.** The first Share asks for Nearby devices and approximate location. Nearby needs location to search for other phones (Android 15 included); refuse it and the panel says "Location permission refused".
 
 **Invisible.** Tick **Invisible** in the share panel and nobody can find you (anyone already connected loses you too), but you can still see people and send to them. Phone to PC over Bluetooth doesn't work while invisible, because the PC finds the phone through the phone's announcement.
 6. A progress bar shows at the bottom on both sides.

@@ -1,4 +1,4 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, editColour, moveColour} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, editColour, moveColour, clearLibrary} from './data.js';
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
@@ -30,7 +30,7 @@ let editing = null, pendingImport = null;
 // Load before any handler is wired: an edit made against the empty default would otherwise be saved over the real library.
 let loaded = null, loadError = null;
 try { loaded = await platform.store.load(); } catch(e){ loadError = e; }
-const firstRun = !loaded && !loadError;
+let firstRun = !loaded && !loadError;
 if (loaded) data = loaded.data;
 
 /* ---------- small helpers ---------- */
@@ -790,6 +790,31 @@ $('#tutNext').onclick = () => tutPage < TUTORIAL.length - 1 ? showTutorial(tutPa
 $('#tutSkip').onclick = endTutorial;
 // However it closes (Skip, Done, Escape, the phone's back button) it counts as seen.
 $('#tutDlg').addEventListener('close', () => markTutorialSeen());
+$('#menuClear').onclick = () => {
+  $('#menuDlg').close();
+  const notesN = liveItems(data).length, pileN = data.items.length - notesN;
+  $('#clearMsg').textContent = 'This removes all ' + notes(notesN) + (pileN ? ' and ' + notes(pileN) + ' waiting for review' : '') +
+    ', and the tag colours. The library keeps its name.';
+  $('#clearDlg').showModal();
+};
+$('#clearNo').onclick = () => $('#clearDlg').close();
+$('#clearExport').onclick = () => platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
+// Goes through the normal save, so the previous library becomes library.bak.json; Undo restores it while the app is open.
+$('#clearYes').onclick = () => {
+  const before = data, wasFirst = firstRun;
+  $('#clearDlg').close();
+  data = clearLibrary(data);
+  firstRun = true; sel.clear();
+  changed();
+  notify('Library cleared.', {label:'Undo', run:() => { data = before; firstRun = wasFirst; changed(); }});
+};
+$('#menuShareApp').onclick = async () => {
+  $('#menuDlg').close();
+  try {
+    const r = await platform.shareLink(APP_LINK_TEXT, RELEASES);
+    if (r === 'copied') notify('Link copied. Paste it into an email or message.');
+  } catch(e){ notify('Could not share the link: ' + e.message); }
+};
 $('#menuTutorial').onclick = () => { $('#menuDlg').close(); restartTutorial(); showTutorial(0); };
 if (tutorialDue()) showTutorial(0);
 
@@ -826,6 +851,7 @@ function awake(reason, on){
 
 /* ---------- sharing ---------- */
 const RELEASES = 'https://github.com/ArielMRodgers/organiser/releases';
+const APP_LINK_TEXT = 'Organiser: a notes app for Android and Windows that shares notes with people nearby. Download it here:';
 const LINK_TEXT = {'nearby-wifi':'Nearby (Wi-Fi)', nearby:'Nearby (Bluetooth)', lan:'Wi-Fi', ble:'Bluetooth'};
 let session = null, offerQueue = [];
 const REFUSED_KEY = 'organiser-refused', INVISIBLE_KEY = 'organiser-invisible';
@@ -877,6 +903,8 @@ async function stopShare(){
   render();
 }
 $('#shareStop').onclick = stopShare;
+// The phone reports when a link starts or fails after Share was pressed, so the panel says why nobody shows up.
+if (platform.share) platform.share.on('links', () => { if (mode === 'share') renderSharePanel(); });
 // On the phone, leaving the app ends sharing; transfers already running carry on.
 if (platform.kind === 'android') platform.onPause(stopShare);
 async function renderSharePanel(){

@@ -132,3 +132,19 @@ test('editColour changes name and hex; moveColour shifts within bounds', async (
   moveColour(d, 'blue', 1);
   assert.equal(d.colors.at(-1).id, 'blue');
 });
+
+test('clearing a library removes notes, the review pile and colours, and keeps the name', async () => {
+  const { clearLibrary, DEFAULT_COLORS } = await import('../www/js/data.js');
+  const before = { app: 'organiser', version: 1, title: 'Kung Fu notes',
+    colors: [...DEFAULT_COLORS.map(c => ({ ...c })), { id: 'c1', name: 'Mine', hex: '#123456' }],
+    tagColors: { kicks: 'c1' },
+    items: [{ id: '1', title: 'A', notes: '', tags: ['Kicks'], images: [] }, { id: '2', title: 'B', notes: '', tags: [], images: [], review: true }] };
+  const copy = JSON.parse(JSON.stringify(before));
+  const after = clearLibrary(before);
+  assert.equal(after.title, 'Kung Fu notes');
+  assert.deepEqual(after.items, []);
+  assert.deepEqual(after.tagColors, {});
+  assert.deepEqual(after.colors, DEFAULT_COLORS);
+  assert.notEqual(after.colors[0], DEFAULT_COLORS[0]);
+  assert.deepEqual(before, copy, 'the old library is untouched, so Undo can put it back');
+});

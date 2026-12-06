@@ -9,4 +9,6 @@ interface Sink {
     void incoming(String connId, String link);
     void data(String connId, byte[] bytes);
     void closed(String connId);
+    /** A link started, failed or recovered, so what links() reports has changed. */
+    void linksChanged();
 }

@@ -98,6 +98,10 @@ Until sync exists, **edit on one device at a time**, and move the library across
 ## First open
 Three short pages show how to add, organise and share notes (**Prev**, **Next**, **Skip all**). They show once per device; **☰ → Restart tutorial** shows them again.
 
+## Share app link and Clear library
+- **☰ → Share app link** copies a short message with the download link; paste it into an email or chat.
+- **☰ → Clear library…** removes every note, the notes waiting for review and the tag colours; the library keeps its name. It offers **Export a backup first**. Right after clearing, **Undo** puts everything back. After that, the previous library is still in `library.bak.json` until the next change is saved: copy it somewhere safe and use Import → Replace to bring it back.
+
 ## Finding notes and tag colours
 - Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
 - Tags → Manage: tap a colour in the Colours list to change its name or shade (every tag using it changes too), or use Move earlier / Move later to change the order. Tags are listed in colour order. Built-in colours can be changed and moved but not removed.

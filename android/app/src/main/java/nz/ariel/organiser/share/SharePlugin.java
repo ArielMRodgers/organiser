@@ -35,6 +35,7 @@ import java.util.List;
     permissions = {
         @Permission(alias = "bluetooth", strings = {Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT}),
         @Permission(alias = "location", strings = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}),
+        @Permission(alias = "coarseLocation", strings = {Manifest.permission.ACCESS_COARSE_LOCATION}),
         @Permission(alias = "nearbyWifi", strings = {Manifest.permission.NEARBY_WIFI_DEVICES}),
         @Permission(alias = "localNetwork", strings = {"android.permission.ACCESS_LOCAL_NETWORK"}),
         @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})
@@ -67,6 +68,7 @@ public class SharePlugin extends Plugin {
             JSObject o = new JSObject(); o.put("connId", connId);
             notifyListeners("closed", o);
         }
+        @Override public void linksChanged() { notifyListeners("links", new JSObject()); }
     };
 
     @Override public void load() {
@@ -86,6 +88,7 @@ public class SharePlugin extends Plugin {
         int sdk = Build.VERSION.SDK_INT;
         if (sdk >= 31) a.add("bluetooth");
         if (sdk <= 32) a.add("location");
+        else a.add("coarseLocation");
         if (sdk >= 33) { a.add("nearbyWifi"); a.add("notifications"); }
         if (sdk >= 37) a.add("localNetwork");
         return a;
@@ -121,6 +124,8 @@ public class SharePlugin extends Plugin {
     private String nearbyReason() {
         if (nearby == null) return "Google Play services not available";
         if (!granted("bluetooth") || !granted("location")) return "Nearby permission refused";
+        if (!granted("coarseLocation")) return "Location permission refused (Nearby needs it to search)";
+        if (nearby.startError != null) return nearby.startError;
         if (!locationOn()) return "Turn on Location for Nearby";
         BluetoothAdapter a = adapter();
         if ((a == null || !a.isEnabled()) && !wifiOn()) return "Bluetooth and Wi-Fi are off";

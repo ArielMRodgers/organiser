@@ -152,6 +152,18 @@
   </div>
 </dialog>
 
+<dialog id="clearDlg" aria-labelledby="clearTitle">
+  <div class="box">
+    <h2 id="clearTitle">Clear this library?</h2>
+    <p id="clearMsg"></p>
+    <div class="stack">
+      <button class="btn" id="clearExport" type="button">Export a backup first</button>
+      <button class="btn danger" id="clearYes" type="button">Clear library</button>
+      <button class="btn" id="clearNo" type="button">Cancel</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="refuseDlg">
   <div class="box">
     <p id="refuseMsg"></p>
@@ -220,6 +232,7 @@
     <button type="button" role="menuitem" id="menuColours">Colours</button>
     <button type="button" role="menuitem" id="menuReview" hidden>Notes to review</button>
     <button type="button" role="menuitem" id="menuIo">Import / Export</button>
+    <button type="button" role="menuitem" id="menuShareApp">Share app link</button>
     <button type="button" role="menuitem" id="menuTutorial">Restart tutorial</button>
     <div class="menusep" role="separator"></div>
     <p class="menuhead" id="sortHead">Sort</p>
@@ -228,6 +241,8 @@
       <button type="button" role="menuitemradio" data-sort="new">Newest first</button>
       <button type="button" role="menuitemradio" data-sort="old">Oldest first</button>
     </div>
+    <div class="menusep" role="separator"></div>
+    <button type="button" role="menuitem" id="menuClear" class="menudanger">Clear library&hellip;</button>
   </div>
 </dialog>
 

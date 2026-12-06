@@ -28,6 +28,7 @@ h1{font:600 1.5rem/1.2 var(--head);margin:0;cursor:pointer}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 .btn.danger{color:var(--danger)}
+.menulist .menudanger{color:var(--danger)}
 .btn.small{min-height:32px;padding:4px 10px;font-size:.9rem}
 
 main{display:grid;grid-template-columns:270px 1fr;gap:20px;max-width:1100px;margin:0 auto;padding:20px 16px 80px}

@@ -1,6 +1,6 @@
 # Organiser: current state
 
-**Updated:** 2026-12-06 (v2.2.0 on main, not pushed)
+**Updated:** 2026-12-06 (v2.3.0 committed on main, not pushed)
 
 ## What it is
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
@@ -37,6 +37,20 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
   - Release files: `Organiser-Android-installer-<v>.apk` / `Organiser-Windows-installer-<v>.exe`, labelled "Android installer" / "Windows installer"; Actions downloads `android-installer` / `windows-installer`.
   - Fix: on the PC, stopping Wi-Fi sharing waited for open connections to finish.
   - Checked: tests 144/144, two-tab browser check at phone size, Android build + lint. Not on devices yet.
+
+- **v2.2.0 released 2026-12-06** (public repo). Phone-to-phone Bluetooth failed on the first device test: Nearby refused to search with `8034 MISSING_PERMISSION_ACCESS_COARSE_LOCATION` (read with adb from the phone's log), and the app ignored the failure.
+- **v2.3.0 (committed on main, not pushed or tagged):**
+  - Nearby fix: `ACCESS_COARSE_LOCATION` declared for all versions and requested on Android 13+ (alias `coarseLocation`); Nearby start failures are caught and shown in the share panel ("Nearby couldn't search (...)"), via a new `links` event.
+  - ☰ → Share app link: Android share sheet; PC copies to the clipboard (main-process IPC `clipboard`); browser uses navigator.share or copies.
+  - ☰ → Clear library…: `clearLibrary()` keeps only the name; Export a backup first; Undo toast; the previous library is in `library.bak.json`.
+  - Checked: tests 145/145, browser (clear/undo, copy route), PC app copy, Android build + lint. Not yet on the phones.
+- **adb on this PC:** the Android SDK installed from Claude's tools lives in the Claude app's private AppData: `C:\Users\God\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\Android\Sdk` (a normal terminal can't see `AppData\Local\Android\Sdk`). The test phone is paired for wireless debugging.
+
+## v2.3.0 on-device checks (not yet done)
+- [ ] Phone ↔ phone with Wi-Fi off on one: the location prompt appears; both find each other; send and receive.
+- [ ] If they still don't find each other, the panel now names the Nearby error.
+- [ ] Share app link opens the share sheet; the link arrives in the message.
+- [ ] Clear library and Undo on the phone.
 
 ## v2.2.0 on-device checks (not yet done)
 - [ ] Phone ↔ PC: send from either without the receiver picking anyone; Refuse… then the sender gets "declined"; Undo.
@@ -83,8 +97,8 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
-0. The owner: push main and tag `v2.2.0`. Then the v2.2.0, v2.1.0 and v2.0.0 checklists above.
-1. Next round: multiple libraries (start new library from the menu, swipe/arrows on the title to cycle, send a review note to another library). Needs its own plan; v3.0.0.
+0. The owner: push main and tag `v2.3.0`. Then the checklists above.
+1. Next round: multiple libraries, v3.0.0 (start new library from the menu, swipe/arrows on the title to cycle, send a review note to another library). Each library is entirely its own thing: own tags, colours and review pile; one shown at a time; never merged.
 1. The owner: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
    - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name fills all 92 notes.
    - v1.3.0 Colours: with a dark custom background, check the phone's status bar icons are still visible (they follow the system theme, not the app colours).

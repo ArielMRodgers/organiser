@@ -3,6 +3,7 @@ package nz.ariel.organiser.share;
 import android.content.Context;
 import androidx.annotation.NonNull;
 import com.getcapacitor.JSObject;
+import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.nearby.Nearby;
 import com.google.android.gms.nearby.connection.AdvertisingOptions;
 import com.google.android.gms.nearby.connection.BandwidthInfo;
@@ -46,6 +47,8 @@ class NearbyLink {
     private final ExecutorService streams = Executors.newCachedThreadPool();
     private byte[] localInfo = new byte[0];
     private boolean running = false;
+    /** Why Nearby last refused to start, shown in the share panel; null when it started. */
+    volatile String startError = null;
 
     NearbyLink(Context ctx, Sink sink) {
         this.client = Nearby.getConnectionsClient(ctx);
@@ -166,10 +169,21 @@ class NearbyLink {
     void start(JSObject advert) {
         localInfo = pack(advert);
         running = true;
+        startError = null;
+        sink.linksChanged();
         // Hidden: discovering others still works, and a discoverer can request a connection without advertising.
+        // Failures used to be dropped, so a refused search looked like nobody being nearby.
         if (!advert.optBoolean("hidden", false))
-            client.startAdvertising(localInfo, SERVICE_ID, lifecycle, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build());
-        client.startDiscovery(SERVICE_ID, discovery, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build());
+            client.startAdvertising(localInfo, SERVICE_ID, lifecycle, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build())
+                .addOnFailureListener(e -> failed("couldn't announce", e));
+        client.startDiscovery(SERVICE_ID, discovery, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build())
+            .addOnFailureListener(e -> failed("couldn't search", e));
+    }
+
+    private void failed(String what, Exception e) {
+        String why = e instanceof ApiException ? ConnectionsStatusCodes.getStatusCodeString(((ApiException) e).getStatusCode()) : String.valueOf(e.getMessage());
+        startError = "Nearby " + what + " (" + why + ")";
+        sink.linksChanged();
     }
 
     void stop() {
