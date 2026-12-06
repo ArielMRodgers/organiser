@@ -115,7 +115,7 @@ Pick one:
 
 The app shows **Welcome** and an **Import existing data** button. Tap it, pick your `organiser-data.json` (from Dropbox or Downloads), and choose **Replace**.
 
-From now on every change saves by itself. The status line at the top says **All changes saved**.
+From now on every change saves by itself. The light at the top left stays green while everything is saved. If a save ever fails, the app gets a red border and says **Changes not saved** at the top (tap it for the reason).
 
 The first time you tap **Take photo**, Android asks for camera permission, once.
 

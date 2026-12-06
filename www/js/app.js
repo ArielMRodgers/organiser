@@ -65,13 +65,19 @@ $('#textCancel').onclick = () => $('#textDlg').close('cancel');
 
 /* ---------- saving ---------- */
 const saver = createSaver(platform.store);
-function setStatus(kind, text){
+function setStatus(kind, text, why){
   $('#dot').className = 'dot ' + (kind || '');
-  $('#statusText').textContent = text;
+  $('#dot').title = text;
+  $('#dot').setAttribute('aria-label', text);
+  document.body.classList.toggle('unsaved', !!why);
+  $('#unsaved').hidden = !why;
+  $('#unsavedWhy').textContent = why || '';
+  if (!why) $('#unsavedWhy').hidden = true;
 }
+$('#unsavedBtn').onclick = () => { $('#unsavedWhy').hidden = !$('#unsavedWhy').hidden; };
 saver.onStatus((state, err) => {
   if (state === 'saved') setStatus('ok', 'All changes saved');
-  else if (state === 'error') setStatus('warn', "Couldn't save: " + (err && err.message || 'unknown error'));
+  else if (state === 'error') setStatus('bad', 'Changes not saved', "Couldn't save: " + (err && err.message || 'unknown error') + '. It tries again on your next change.');
 });
 function changed(){
   // Never overwrite a library that exists but could not be read.
@@ -81,8 +87,11 @@ function changed(){
 platform.onPause(() => saver.flush());
 
 /* ---------- export / import ---------- */
-$('#exportBtn').onclick = () => platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
-$('#importBtn').onclick = () => $('#importFile').click();
+$('#exportBtn').onclick = () => {
+  $('#menuDlg').close();
+  platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
+};
+$('#importBtn').onclick = () => { $('#menuDlg').close(); $('#importFile').click(); };
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
@@ -168,10 +177,7 @@ function render(){
   }
 
   const items = visible();
-  const picBytes = data.items.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
-  $('#count').textContent = data.items.length
-    ? items.length + (items.length === 1 ? ' item' : ' items') + (items.length !== data.items.length ? ' of ' + data.items.length : '') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '')
-    : '';
+  $('#count').textContent = query || sel.size ? items.length + ' of ' + data.items.length + (data.items.length === 1 ? ' item' : ' items') : '';
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
   if (!data.items.length){
@@ -532,7 +538,6 @@ $('#tagsDone').onclick = () => $('#tagsDlg').close();
 
 /* ---------- misc controls ---------- */
 $('#search').oninput = e => { query = e.target.value; render(); };
-$('#sort').onchange = e => { sortBy = e.target.value; render(); };
 $('#catToggle').onclick = () => $('#side').classList.toggle('open');
 $('#title').onclick = async () => {
   const t = await askText('Name for this organiser:', data.title);
@@ -543,13 +548,23 @@ $('#title').onclick = async () => {
 $('#menuBtn').onclick = () => {
   const r = $('#menuBtn').getBoundingClientRect(), d = $('#menuDlg');
   d.style.top = (r.bottom + 6) + 'px';
-  d.style.right = Math.max(8, innerWidth - r.right) + 'px';
+  d.style.left = Math.max(8, r.left) + 'px';
+  document.querySelectorAll('#sortItems button').forEach(b => b.setAttribute('aria-checked', b.dataset.sort === sortBy));
   d.showModal();
 };
 $('#menuDlg').addEventListener('click', e => { if (e.target === e.currentTarget) $('#menuDlg').close(); });
+$('#sortItems').onclick = e => {
+  const b = e.target.closest('button[data-sort]');
+  if (!b) return;
+  sortBy = b.dataset.sort;
+  $('#menuDlg').close();
+  render();
+};
 $('#menuSettings').onclick = () => {
   $('#menuDlg').close();
   $('#setName').value = loadSettings().name;
+  const picBytes = data.items.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
+  $('#setPics').textContent = data.items.length + (data.items.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
   $('#settingsDlg').showModal();
 };
 $('#setCancel').onclick = () => $('#settingsDlg').close();
@@ -569,6 +584,6 @@ platform.onBack(async () => {
 });
 
 render();
-if (loadError) setStatus('warn', "Couldn't open your library (" + loadError.message + "). Changes won't be saved. Close and reopen the app.");
+if (loadError) setStatus('bad', 'Changes not saved', "Couldn't open your library (" + loadError.message + "). Changes won't be saved. Close and reopen the app.");
 else if (!loaded) setStatus('', 'Nothing saved yet');
 else setStatus('ok', loaded.source === 'main' ? 'All changes saved' : 'Opened from backup copy');
