@@ -47,6 +47,12 @@ export function normalize(o){
               tags, images:(Array.isArray(x.images) ? x.images.filter(s => typeof s === 'string' && s.startsWith('data:image/')) : []),
               created:x.created || Date.now(), updated:x.updated || Date.now()};
       if (typeof x.editedBy === 'string' && x.editedBy.trim()) item.editedBy = x.editedBy.trim();
+      if (x.review === true) item.review = true;
+      if (typeof x.from === 'string' && x.from.trim()) item.from = x.from.trim();
+      if (Number.isFinite(x.sentUpdated)) item.sentUpdated = x.sentUpdated;
+      const rtc = x.reviewTagColors && typeof x.reviewTagColors === 'object' ? Object.entries(x.reviewTagColors)
+        .filter(([, c]) => c && parseHex(c.hex)).map(([k, c]) => [key(k), {name:String(c.name || 'Colour'), hex:rgbToHex(...parseHex(c.hex))}]) : [];
+      if (rtc.length) item.reviewTagColors = Object.fromEntries(rtc);
       return item;
     })
   };
@@ -65,6 +71,6 @@ export function mergeData(current, incoming){
 
 export function backfillEditedBy(data, name){
   let n = 0;
-  data.items.forEach(it => { if (!it.editedBy){ it.editedBy = name; n++; } });
+  data.items.forEach(it => { if (!it.editedBy && it.review !== true){ it.editedBy = name; n++; } });
   return n;
 }

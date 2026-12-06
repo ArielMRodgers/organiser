@@ -200,3 +200,6 @@ dialog.strip .palette button[aria-pressed=true]{outline:3px solid var(--accent);
 #thCustom[hidden]{display:none}
 dialog.strip .row{display:flex;gap:8px;align-items:center}
 #thCustom .rgbrow{flex-direction:row;margin:0;font-weight:600;font-size:.85rem}
+
+.err{color:var(--danger);font-size:.9rem;margin:-4px 0 0}
+.notice{display:flex;flex-direction:column;gap:4px;align-items:flex-start;margin-bottom:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--warn);border-radius:10px}

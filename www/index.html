@@ -36,6 +36,7 @@
   </aside>
 
   <section>
+    <div id="dupNotice" class="notice" hidden></div>
     <div id="filters" hidden></div>
     <p id="count"></p>
     <div id="list"></div>
@@ -50,6 +51,7 @@
   <form id="editForm">
     <h2 id="editHead">New item</h2>
     <label>Title<input type="text" id="fTitle" required autocomplete="off"></label>
+    <p class="err" id="titleErr" role="alert" hidden></p>
     <label>Notes<textarea id="fNotes"></textarea></label>
     <label>Tags
       <input type="text" id="fTag" list="tagSuggest" autocomplete="off" placeholder="Type a tag, press Enter or comma to add">

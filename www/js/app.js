@@ -2,6 +2,7 @@ import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
+import {titleError, findDuplicateTitles, liveItems} from './titles.js';
 import {initPlatform} from './platform.js';
 import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
@@ -113,7 +114,7 @@ $('#impMerge').onclick = () => {
 /* ---------- tags ---------- */
 function tagList(){
   const m = new Map();
-  data.items.forEach(it => it.tags.forEach(t => {
+  liveItems(data).forEach(it => it.tags.forEach(t => {
     const k = key(t);
     if (!m.has(k)) m.set(k, {key:k, name:t, count:0});
     m.get(k).count++;
@@ -126,7 +127,7 @@ function toggle(k){ sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
 function visible(){
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const ks = [...sel];
-  const r = data.items.filter(it => {
+  const r = liveItems(data).filter(it => {
     const have = it.tags.map(key);
     if (ks.length && !(matchAll ? ks.every(k => have.includes(k)) : ks.some(k => have.includes(k)))) return false;
     if (words.length){
@@ -179,10 +180,11 @@ function render(){
   }
 
   const items = visible();
-  $('#count').textContent = query || sel.size ? items.length + ' of ' + data.items.length + (data.items.length === 1 ? ' item' : ' items') : '';
+  const live = liveItems(data);
+  $('#count').textContent = query || sel.size ? items.length + ' of ' + live.length + (live.length === 1 ? ' item' : ' items') : '';
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
-  if (!data.items.length){
+  if (!live.length){
     list.append(firstRun
       ? h('div', {class:'empty'}, h('p', {}, 'Welcome. Bring in your existing notes to get started.'),
           h('button', {class:'btn primary', type:'button', onclick:() => $('#importFile').click()}, 'Import existing data'))
@@ -378,6 +380,7 @@ function openEdit(item, presetTags){
   editing = {id:item ? item.id : null, tags:item ? [...item.tags] : [...(presetTags || [])], images:item ? [...item.images] : [], busy:false};
   $('#editHead').textContent = item ? 'Edit item' : 'New item';
   $('#fTitle').value = item ? item.title : '';
+  $('#titleErr').hidden = true;
   $('#fNotes').value = item ? item.notes : '';
   $('#fTag').value = '';
   $('#delBtn').hidden = !item;
@@ -392,6 +395,10 @@ function saveEdit(again){
   if (editing.busy){ $('#picMsg').textContent = 'Still shrinking pictures. Save again in a moment.'; return; }
   addTagsFromInput();
   if (!$('#editForm').reportValidity()) return;
+  const clash = titleError(data.items, $('#fTitle').value, editing.id || null);
+  $('#titleErr').textContent = clash || '';
+  $('#titleErr').hidden = !clash;
+  if (clash){ $('#fTitle').focus(); return; }
   const now = Date.now();
   const title = $('#fTitle').value.trim(), notes = $('#fNotes').value, tags = [...editing.tags], images = [...editing.images];
   const name = loadSettings().name.trim();
@@ -464,7 +471,7 @@ async function renameTag(t){
   if (!to || to === t.name) return;
   const known = tagList().find(x => x.key === key(to) && x.key !== t.key);
   const final = known ? known.name : to;
-  data.items.forEach(it => {
+  liveItems(data).forEach(it => {
     if (!it.tags.some(x => key(x) === t.key)) return;
     const out = [];
     it.tags.forEach(x => { const v = key(x) === t.key ? final : x; if (!out.some(o => key(o) === key(v))) out.push(v); });
@@ -478,7 +485,7 @@ async function renameTag(t){
 }
 function deleteTag(t){
   if (!confirm('Remove the tag "' + t.name + '" from ' + t.count + ' item(s)? The items stay.')) return;
-  data.items.forEach(it => { const n = it.tags.filter(x => key(x) !== t.key); if (n.length !== it.tags.length){ it.tags = n; it.updated = Date.now(); } });
+  liveItems(data).forEach(it => { const n = it.tags.filter(x => key(x) !== t.key); if (n.length !== it.tags.length){ it.tags = n; it.updated = Date.now(); } });
   delete data.tagColors[t.key];
   changed(); renderTagMgr();
 }
@@ -567,11 +574,21 @@ $('#sortItems').onclick = e => {
 $('#menuSettings').onclick = () => {
   $('#menuDlg').close();
   $('#setName').value = loadSettings().name;
-  const picBytes = data.items.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
-  $('#setPics').textContent = data.items.length + (data.items.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
+  const live = liveItems(data), picBytes = live.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
+  $('#setPics').textContent = live.length + (live.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
   $('#settingsDlg').showModal();
 };
 $('#setCancel').onclick = () => $('#settingsDlg').close();
+
+function showDuplicates(){
+  const groups = findDuplicateTitles(data.items), box = $('#dupNotice');
+  box.hidden = !groups.length;
+  if (!groups.length) return;
+  box.replaceChildren(h('strong', {}, 'Notes with the same title:'),
+    ...groups.map(g => h('div', {}, g.map(t => '"' + t + '"').join(' / '))),
+    h('p', {class:'hint'}, 'Titles must be unique now. Rename these when you can.'),
+    h('button', {class:'btn small', type:'button', onclick:() => { box.hidden = true; }}, 'Dismiss'));
+}
 
 /* ---------- colours ---------- */
 function applyTheme(t){
@@ -631,6 +648,7 @@ platform.onBack(async () => {
 });
 
 render();
+showDuplicates();
 if (loadError) setStatus('bad', 'Changes not saved', "Couldn't open your library (" + loadError.message + "). Changes won't be saved. Close and reopen the app.");
 else if (!loaded) setStatus('', 'Nothing saved yet');
 else setStatus('ok', loaded.source === 'main' ? 'All changes saved' : 'Opened from backup copy');
