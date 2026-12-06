@@ -203,3 +203,14 @@ dialog.strip .row{display:flex;gap:8px;align-items:center}
 
 .err{color:var(--danger);font-size:.9rem;margin:-4px 0 0}
 .notice{display:flex;flex-direction:column;gap:4px;align-items:flex-start;margin-bottom:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--warn);border-radius:10px}
+
+.iolist{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px}
+.iolist .btn{justify-content:flex-start;text-align:left}
+.modebar,.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + var(--sab));z-index:16;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px;box-shadow:0 3px 12px rgba(0,0,0,.25);max-width:calc(100vw - 24px)}
+.modebar[hidden],.toast[hidden]{display:none}
+.toast{bottom:calc(150px + var(--sab));z-index:17}
+.card h3 .pick{flex:none;min-width:28px;height:28px;border-radius:50%;border:1px solid var(--accent);background:none;color:var(--accent);font:600 1rem/1 var(--body);cursor:pointer}
+.card h3 .pick[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.sideacts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.sideacts:empty{display:none}

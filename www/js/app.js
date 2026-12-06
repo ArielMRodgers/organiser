@@ -1,8 +1,9 @@
-import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse, mergeData} from './data.js';
+import {DEFAULT_COLORS, uid, key, rgbToHex, parseHex, parse} from './data.js';
 import {formatDate, splitParagraphs, splitBlocks} from './text.js';
 import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
 import {titleError, findDuplicateTitles, liveItems} from './titles.js';
+import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
 import {initPlatform} from './platform.js';
 import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
@@ -90,26 +91,73 @@ function changed(){
 platform.onPause(() => saver.flush());
 
 /* ---------- export / import ---------- */
-$('#exportBtn').onclick = () => {
-  $('#menuDlg').close();
-  platform.exportBackup(data).catch(e => alert('Could not export: ' + e.message));
-};
-$('#importBtn').onclick = () => { $('#menuDlg').close(); $('#importFile').click(); };
+let toastTimer = null;
+function notify(text, action){
+  clearTimeout(toastTimer);
+  $('#toastText').textContent = text;
+  $('#toastAct').hidden = !action;
+  if (action){ $('#toastAct').textContent = action.label; $('#toastAct').onclick = () => { $('#toast').hidden = true; action.run(); }; }
+  $('#toast').hidden = false;
+  if (!action) toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
+}
+$('#toastClose').onclick = () => { $('#toast').hidden = true; };
+
+let importMode = 'library', importName = '';
+const notes = n => n + (n === 1 ? ' note' : ' notes');
+const pickImport = m => { importMode = m; $('#ioDlg').close(); $('#importFile').click(); };
+$('#menuIo').onclick = () => { $('#menuDlg').close(); $('#ioDlg').showModal(); };
+$('#ioCancel').onclick = () => $('#ioDlg').close();
+$('#ioImport').onclick = () => pickImport('library');
+$('#ioReview').onclick = () => pickImport('review');
+$('#ioExport').onclick = () => { $('#ioDlg').close(); setMode('export'); };
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const incoming = parse(await f.text());
   if (!incoming){ alert('That file is not valid organiser data.'); return; }
+  importName = f.name;
+  if (importMode === 'review'){
+    const r = await importForReview(data, incoming, f.name);
+    changed();
+    notify(notes(r.added + r.replaced) + ' added to Notes to review' + (r.identical ? '. Skipped ' + notes(r.identical) + ' you already have.' : '.'));
+    return;
+  }
   pendingImport = incoming;
   $('#importMsg').textContent = incoming.items.length + ' items found in ' + f.name + '. Merge adds them to what you have (newer edits win). Replace swaps everything.';
   $('#importDlg').showModal();
 };
 $('#impCancel').onclick = () => { pendingImport = null; $('#importDlg').close(); };
-$('#impReplace').onclick = () => { data = pendingImport; pendingImport = null; $('#importDlg').close(); sel.clear(); changed(); };
-$('#impMerge').onclick = () => {
-  data = mergeData(data, pendingImport);
-  pendingImport = null; $('#importDlg').close(); changed();
+async function finishImport(mode){
+  const r = await importInto(data, pendingImport, mode, importName);
+  data = r.data; pendingImport = null; $('#importDlg').close();
+  if (mode === 'replace') sel.clear();
+  changed(); showDuplicates();
+  if (r.toReview) notify(notes(r.toReview) + ' with titles you already use went to Notes to review.');
+}
+$('#impReplace').onclick = () => finishImport('replace');
+$('#impMerge').onclick = () => finishImport('merge');
+
+/* ---------- export mode ---------- */
+let mode = null, picked = new Set();
+function setMode(m){
+  mode = m;
+  if (m === 'export') picked = new Set();
+  $('#exportBar').hidden = m !== 'export';
+  render();
+}
+$('#exportAll').onclick = () => { liveItems(data).forEach(i => picked.add(i.id)); render(); };
+$('#exportCancel').onclick = () => setMode(null);
+$('#exportSave').onclick = () => {
+  if (!picked.size){ notify('Pick some notes first.'); return; }
+  platform.exportBackup(selectionBackup(data, picked)).then(() => setMode(null), e => alert('Could not export: ' + e.message));
 };
+function renderModeBits(){
+  if (mode === 'export'){
+    $('#exportCount').textContent = picked.size + (picked.size === 1 ? ' note selected' : ' notes selected');
+    const showing = taggedItems(data, sel, matchAll);
+    $('#sideActs').replaceChildren(h('button', {class:'btn small', type:'button', onclick:() => { showing.forEach(i => picked.add(i.id)); render(); }}, 'Add all showing (' + showing.length + ')'));
+  } else $('#sideActs').replaceChildren();
+}
 
 /* ---------- tags ---------- */
 function tagList(){
@@ -126,10 +174,7 @@ function toggle(k){ sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
 /* ---------- rendering ---------- */
 function visible(){
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const ks = [...sel];
-  const r = liveItems(data).filter(it => {
-    const have = it.tags.map(key);
-    if (ks.length && !(matchAll ? ks.every(k => have.includes(k)) : ks.some(k => have.includes(k)))) return false;
+  const r = taggedItems(data, sel, matchAll).filter(it => {
     if (words.length){
       const hay = (it.title + ' ' + it.notes + ' ' + it.tags.join(' ')).toLowerCase();
       if (!words.every(w => hay.includes(w))) return false;
@@ -182,6 +227,7 @@ function render(){
   const items = visible();
   const live = liveItems(data);
   $('#count').textContent = query || sel.size ? items.length + ' of ' + live.length + (live.length === 1 ? ' item' : ' items') : '';
+  renderModeBits();
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
   if (!live.length){
@@ -195,6 +241,8 @@ function render(){
   items.forEach(it => list.append(
     h('article', {class:'card'},
       h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
+        mode === 'export' ? h('button', {class:'pick', type:'button', 'aria-pressed':String(picked.has(it.id)), 'aria-label':'Include in export', title:'Include in export',
+          onclick:() => { picked.has(it.id) ? picked.delete(it.id) : picked.add(it.id); render(); }}, picked.has(it.id) ? '\u2713' : '+') : null,
         h('button', {class:'pencil', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
       it.tags.length ? h('div', {class:'chips thin'}, sortTagsByColour(it.tags).map(t => tagChip(t, {on:sel.has(key(t)), onclick:() => toggle(key(t))}))) : null,
       gallery(it),
@@ -548,7 +596,7 @@ $('#tagsDone').onclick = () => $('#tagsDlg').close();
 /* ---------- misc controls ---------- */
 $('#search').oninput = e => { query = e.target.value; render(); };
 $('#catToggle').onclick = () => $('#side').classList.add('open');
-$('#tagsDone').onclick = () => $('#side').classList.remove('open');
+$('#sideDone').onclick = () => $('#side').classList.remove('open');
 $('#title').onclick = async () => {
   const t = await askText('Name for this organiser:', data.title);
   if (t){ data.title = t; changed(); }
