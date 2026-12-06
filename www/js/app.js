@@ -4,7 +4,11 @@ import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
 import {titleError, findDuplicateTitles, liveItems} from './titles.js';
 import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
-import {matchFor, planApproveAll, approve, approveAll, renamePileTag} from './review.js';
+import {matchFor, planApproveAll, approve, approveAll, renamePileTag, addToPile} from './review.js';
+import {tagColourMap} from './transfer.js';
+import {deviceIdentity} from './share/crypto.js';
+import {createShareSession} from './share/session.js';
+import {APP_VERSION} from './version.js';
 import {initPlatform} from './platform.js';
 import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
@@ -115,7 +119,11 @@ $('#menuIo').onclick = () => { $('#menuDlg').close(); $('#ioDlg').showModal(); }
 $('#ioCancel').onclick = () => $('#ioDlg').close();
 $('#ioImport').onclick = () => pickImport('library');
 $('#ioReview').onclick = () => pickImport('review');
-$('#ioExport').onclick = () => { $('#ioDlg').close(); setMode('export'); };
+$('#ioExport').onclick = () => {
+  $('#ioDlg').close();
+  if (mode === 'share'){ notify('Stop sharing first.'); return; }
+  setMode('export');
+};
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
@@ -158,7 +166,12 @@ $('#exportSave').onclick = () => {
   platform.exportBackup(selectionBackup(data, picked)).then(() => setMode(null), e => alert('Could not export: ' + e.message));
 };
 function renderModeBits(){
-  if (mode === 'export'){
+  if (mode === 'share' && anyNominated()){
+    const showing = taggedItems(data, sel, matchAll), all = liveItems(data);
+    $('#sideActs').replaceChildren(...[
+      sel.size ? h('button', {class:'btn small primary', type:'button', onclick:() => sendNotes(showing)}, 'Send ' + notes(showing.length)) : null,
+      h('button', {class:'btn small', type:'button', onclick:() => sendNotes(all)}, 'Send everything (' + notes(all.length) + ')')].filter(Boolean));
+  } else if (mode === 'export'){
     $('#exportCount').textContent = picked.size + (picked.size === 1 ? ' note selected' : ' notes selected');
     const showing = taggedItems(data, sel, matchAll);
     $('#sideActs').replaceChildren(h('button', {class:'btn small', type:'button', onclick:() => { showing.forEach(i => picked.add(i.id)); render(); }}, 'Add all showing (' + showing.length + ')'));
@@ -248,6 +261,8 @@ function render(){
   items.forEach(it => list.append(
     h('article', {class:'card'},
       h('h3', {}, h('span', {class:'ttl', onclick:() => openRead(it)}, it.title),
+        mode === 'share' && anyNominated() ? h('button', {class:'pick shareit', type:'button', 'aria-label':'Send this note', title:'Send this note',
+          onclick:() => sendNotes([it])}, '\u2197') : null,
         mode === 'export' ? h('button', {class:'pick', type:'button', 'aria-pressed':String(picked.has(it.id)), 'aria-label':'Include in export', title:'Include in export',
           onclick:() => { picked.has(it.id) ? picked.delete(it.id) : picked.add(it.id); render(); }}, picked.has(it.id) ? '\u2713' : '+') : null,
         h('button', {class:'pencil', type:'button', 'aria-label':'Edit', title:'Edit', onclick:() => openEdit(it)}, pencil())),
@@ -280,7 +295,7 @@ function openRead(it, reviewing){
     : [h('p', {class:'hint'}, 'No text in this note.')]));
   if (!$('#readDlg').open) $('#readDlg').showModal();
   readGo(0, true);
-  if (reviewing) renderReviewBar(it); else platform.keepAwake(true);
+  if (reviewing) renderReviewBar(it); else awake('read', true);
 }
 function readGo(i, instant){
   const n = rd.paras.length;
@@ -297,7 +312,7 @@ function readGo(i, instant){
 $('#readPrev').onclick = () => readGo(rd.i - 1);
 $('#readNext').onclick = () => readGo(rd.i + 1);
 $('#readClose').onclick = () => $('#readDlg').close();
-$('#readDlg').addEventListener('close', () => platform.keepAwake(false));
+$('#readDlg').addEventListener('close', () => awake('read', false));
 $('#readDlg').addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); readGo(rd.i + 1); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); readGo(rd.i - 1); }
@@ -630,13 +645,14 @@ $('#sortItems').onclick = e => {
   $('#menuDlg').close();
   render();
 };
-$('#menuSettings').onclick = () => {
-  $('#menuDlg').close();
+$('#menuSettings').onclick = () => { $('#menuDlg').close(); openSettings(); };
+function openSettings(){
+  $('#setHint').hidden = true;
   $('#setName').value = loadSettings().name;
   const live = liveItems(data), picBytes = live.reduce((n, i) => n + i.images.reduce((m, s) => m + s.length, 0), 0);
   $('#setPics').textContent = live.length + (live.length === 1 ? ' note' : ' notes') + (picBytes ? '. Pictures take up about ' + fmtBytes(picBytes) + '.' : '.');
   $('#settingsDlg').showModal();
-};
+}
 $('#setCancel').onclick = () => $('#settingsDlg').close();
 
 function showDuplicates(){
@@ -751,6 +767,133 @@ function doApproveAll(){
 $('#overCancel').onclick = () => $('#overDlg').close();
 $('#overGo').onclick = doApproveAll;
 
+/* ---------- keeping the screen on ---------- */
+const awakeFor = new Set();
+// Read and sharing both keep the screen on; it may only sleep once neither needs it.
+function awake(reason, on){
+  const before = awakeFor.size > 0;
+  on ? awakeFor.add(reason) : awakeFor.delete(reason);
+  if ((awakeFor.size > 0) !== before) platform.keepAwake(awakeFor.size > 0);
+}
+
+/* ---------- sharing ---------- */
+const RELEASES = 'https://github.com/ArielMRodgers/organiser/releases';
+const LINK_TEXT = {'nearby-wifi':'Nearby (Wi-Fi)', nearby:'Nearby (Bluetooth)', lan:'Wi-Fi', ble:'Bluetooth'};
+let session = null, offerQueue = [];
+const bars = new Map();
+const anyNominated = () => !!session && session.people().some(p => p.nominated && !p.blocked);
+const fmtTime = s => s < 60 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min';
+$('#shareBtn').hidden = !platform.share;
+$('#shareBtn').onclick = async () => {
+  if (mode === 'share'){ $('#sharePanel').hidden = !$('#sharePanel').hidden; return; }
+  if (mode === 'export'){ notify('Finish or cancel the export first.'); return; }
+  const name = loadSettings().name.trim();
+  if (!name){ openSettings(); $('#setHint').hidden = false; return; }
+  try {
+    await platform.share.prepare();
+    if (!session){
+      const identity = await deviceIdentity(platform.identityStore);
+      session = createShareSession({transport:platform.share, identity, name, appVersion:APP_VERSION, platform:platform.kind,
+        liveItems:() => liveItems(data), onEvent:onShareEvent});
+    }
+    await session.start();
+  } catch(e){ notify('Could not start sharing: ' + e.message); return; }
+  mode = 'share';
+  awake('share', true);
+  $('#shareBtn').setAttribute('aria-pressed', 'true');
+  $('#sharePanel').hidden = false;
+  renderSharePanel();
+  render();
+};
+async function stopShare(){
+  if (mode !== 'share') return;
+  mode = null;
+  awake('share', false);
+  $('#shareBtn').setAttribute('aria-pressed', 'false');
+  $('#sharePanel').hidden = true;
+  await session.stopSharing();
+  render();
+}
+$('#shareStop').onclick = stopShare;
+// On the phone, leaving the app ends sharing; transfers already running carry on.
+if (platform.kind === 'android') platform.onPause(stopShare);
+async function renderSharePanel(){
+  if (!session) return;
+  $('#shareMe').textContent = 'You appear as ' + session.me();
+  const libBytes = new TextEncoder().encode(JSON.stringify(liveItems(data))).length;
+  const people = session.people();
+  $('#sharePeople').replaceChildren(...(people.length ? people.map(p => {
+    const status = p.blocked ? "Can't share: update needed" : p.needsUpdate === 'them' ? 'Needs update' : p.needsUpdate === 'me' ? 'Has a newer version' : '';
+    return h('div', {class:'person' + (p.nominated ? ' on' : ''), role:'listitem'},
+      h('button', {class:'pname', type:'button', 'aria-pressed':String(p.nominated), disabled:p.blocked, onclick:() => { session.nominate(p.fp, !p.nominated); renderSharePanel(); render(); }},
+        h('strong', {}, p.name + ' ' + p.code), status ? h('span', {class:'hint'}, ' \u00b7 ' + status) : null),
+      h('div', {class:'plinks'}, p.links.map(l => {
+        const k = l.link === 'nearby' && l.wifi ? 'nearby-wifi' : l.link;
+        const active = p.chosen || (p.best === 'nearby-wifi' ? 'nearby' : p.best);
+        return h('button', {class:'chip' + (l.link === active ? ' on' : ''), type:'button', 'aria-pressed':String(l.link === active), onclick:() => { session.chooseLink(p.fp, l.link); renderSharePanel(); }}, LINK_TEXT[k] || k);
+      }), h('span', {class:'hint'}, 'Whole library about ' + fmtTime(session.estimate(p.fp, libBytes)))));
+  }) : [h('p', {class:'hint'}, 'Looking for people nearby with Share on\u2026')]));
+  const links = await platform.share.links();
+  const off = Object.entries(links).filter(([, v]) => !v.ok).map(([k, v]) => LINK_TEXT[k] + ': ' + v.reason);
+  $('#shareLinks').textContent = off.length ? 'Unavailable: ' + off.join('. ') : '';
+}
+function sendNotes(items){
+  if (!items.length){ notify('Nothing to send.'); return; }
+  session.send(items, tagColourMap(data));
+}
+function bar(id, text, frac){
+  let el = bars.get(id);
+  if (!el){
+    el = h('div', {class:'pbar'}, h('span', {class:'ptext'}), h('div', {class:'ptrack'}, h('div', {class:'pfill'})));
+    bars.set(id, el); $('#progressStack').append(el);
+  }
+  el.querySelector('.ptext').textContent = text;
+  el.querySelector('.pfill').style.width = Math.round((frac || 0) * 100) + '%';
+}
+function endBar(id, text){
+  bar(id, text, 1);
+  setTimeout(() => { const el = bars.get(id); if (el){ el.remove(); bars.delete(id); } }, 4000);
+}
+function finishedText(e){
+  const name = who(e.fp), out = e.direction === 'out';
+  if (e.declined) return name + ' declined';
+  if (e.stopped) return 'Stopped: ' + e.received + ' of ' + e.total + (out ? ' sent to ' : ' received from ') + name;
+  const already = e.identical ? ' (' + e.identical + ' already there)' : '';
+  if (!e.total) return (out ? 'Nothing new to send to ' : 'Nothing new from ') + name + already;
+  return (out ? 'Sent ' + e.received + ' of ' + e.total + ' to ' + name : 'Received ' + notes(e.received) + ' from ' + name + '. See Notes to review') + already;
+}
+const who = fp => { const p = session.people().find(x => x.fp === fp); return p ? p.name + ' ' + p.code : 'them'; };
+function nextOffer(){
+  if ($('#acceptDlg').open || !offerQueue.length) return;
+  const e = offerQueue[0];
+  const same = !e.identical ? ''
+    : e.identical === e.count ? (e.count === 1 ? ' You already have it (identical), so nothing will be added.' : ' You already have all of them (identical), so nothing will be added.')
+    : ' ' + e.identical + ' of them you already have (identical) and won\'t be added.';
+  $('#acceptMsg').textContent = e.from + ' wants to send you ' + notes(e.count) + ' (' + fmtBytes(e.bytes) + ').' + same;
+  $('#acceptDlg').showModal();
+}
+const answerOffer = yes => { const e = offerQueue.shift(); $('#acceptDlg').close(); session.respond(e.transferId, yes); nextOffer(); };
+$('#acceptYes').onclick = () => answerOffer(true);
+$('#acceptNo').onclick = () => answerOffer(false);
+$('#acceptDlg').addEventListener('cancel', e => e.preventDefault());
+async function onShareEvent(e){
+  if (e.type === 'people'){ renderSharePanel(); render(); }
+  else if (e.type === 'offer'){ offerQueue.push(e); nextOffer(); }
+  else if (e.type === 'waiting') bar(e.transferId, 'Waiting for ' + e.to + '\u2026', 0);
+  else if (e.type === 'progress')
+    bar(e.transferId, (e.direction === 'out' ? 'Sending to ' : 'Receiving from ') + who(e.fp) + ' \u00b7 ' + fmtTime(e.secondsLeft) + ' left', e.done / Math.max(1, e.total));
+  else if (e.type === 'received'){
+    await addToPile(data, e.items, {from:e.from, colors:e.colors});
+    changed();
+  }
+  else if (e.type === 'finished') endBar(e.transferId, finishedText(e));
+  else if (e.type === 'update'){
+    if (e.canSendApk && confirm(who(e.fp) + ' has a newer version (' + e.version + '). Get it now?')) session.requestUpdate(e.fp);
+    else if (!e.canSendApk) notify('A newer version (' + e.version + ') is available.', {label:'Download page', run:() => window.open(RELEASES, '_blank')});
+  }
+  else if (e.type === 'apk') platform.share.installApk(e.bytes).catch(err => notify('Could not install: ' + err.message));
+}
+
 /* ---------- colours ---------- */
 function applyTheme(t){
   const root = document.documentElement.style;
@@ -805,6 +948,7 @@ platform.onBack(async () => {
   const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (+a.dataset.openedAt || 0) - (+b.dataset.openedAt || 0));
   if (open.length) open[open.length - 1].close();
   else if ($('#side').classList.contains('open')) $('#side').classList.remove('open');
+  else if (!$('#sharePanel').hidden) $('#sharePanel').hidden = true;
   else { await saver.flush(); platform.exit(); }
 });
 
