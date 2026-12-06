@@ -1,6 +1,6 @@
 # Organiser: current state
 
-**Updated:** 2026-12-06 (v2.3.0 committed on main, not pushed)
+**Updated:** 2026-12-06 (v2.3.1 committed on main)
 
 ## What it is
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
@@ -45,6 +45,8 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
   - ☰ → Clear library…: `clearLibrary()` keeps only the name; Export a backup first; Undo toast; the previous library is in `library.bak.json`.
   - Checked: tests 145/145, browser (clear/undo, copy route), PC app copy, Android build + lint. Not yet on the phones.
 - **adb on this PC:** the Android SDK installed from Claude's tools lives in the Claude app's private AppData: `C:\Users\God\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\Android\Sdk` (a normal terminal can't see `AppData\Local\Android\Sdk`). The test phone is paired for wireless debugging.
+- **v2.3.0 released 2026-12-06.** On the phone Nearby then failed with `MISSING_PERMISSION_ACCESS_FINE_LOCATION`: it wants precise location, not approximate.
+- **v2.3.1:** `ACCESS_FINE_LOCATION` declared and requested on every Android version (no `maxSdkVersion`). If only approximate is granted, the share panel says how to switch on precise location.
 
 ## v2.3.0 on-device checks (not yet done)
 - [ ] Phone ↔ phone with Wi-Fi off on one: the location prompt appears; both find each other; send and receive.
@@ -97,7 +99,7 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
-0. The owner: push main and tag `v2.3.0`. Then the checklists above.
+0. Install v2.3.1 on both phones (pick Precise at the location prompt), then the checklists above.
 1. Next round: multiple libraries, v3.0.0 (start new library from the menu, swipe/arrows on the title to cycle, send a review note to another library). Each library is entirely its own thing: own tags, colours and review pile; one shown at a time; never merged.
 1. The owner: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
    - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name fills all 92 notes.

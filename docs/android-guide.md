@@ -157,7 +157,7 @@ Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or 
 
 The share panel sits at the top of the page and scrolls away with the notes. While sharing, the screen has a blue outline, and a small blue arrow under the header takes you back to the panel.
 
-**Permissions.** The first Share asks for Nearby devices and approximate location. Nearby needs location to search for other phones (Android 15 included); refuse it and the panel says "Location permission refused".
+**Permissions.** The first Share asks for Nearby devices and location. Pick **Precise**: Nearby needs precise location to search for other phones (Android 15 included). The app never reads where you are. If you picked Approximate, the share panel tells you where to switch it: Settings → Apps → Organiser → Location → Use precise location.
 
 **Invisible.** Tick **Invisible** in the share panel and nobody can find you (anyone already connected loses you too), but you can still see people and send to them. Phone to PC over Bluetooth doesn't work while invisible, because the PC finds the phone through the phone's announcement.
 6. A progress bar shows at the bottom on both sides.
