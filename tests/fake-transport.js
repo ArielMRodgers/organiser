@@ -1,6 +1,6 @@
 // An in-memory network: each device gets a transport with the same shape as platform.share.
 export function createFakeNetwork(){
-  const devices = new Map(), conns = new Map();
+  const devices = new Map(), conns = new Map(), stalled = new Set();
   let next = 0;
   const later = fn => setTimeout(fn, 0);
   const net = {
@@ -29,6 +29,7 @@ export function createFakeNetwork(){
         async send(connId, bytes){
           const c = conns.get(connId);
           if (!c) throw new Error('closed');
+          if (stalled.has(connId)) return;
           const p = conns.get(c.peer);
           later(() => { if (conns.has(c.peer)) p.owner.emit('data', {connId:c.peer, bytes:bytes.slice()}); });
         },
@@ -47,7 +48,9 @@ export function createFakeNetwork(){
       conns.delete(connId); conns.delete(c.peer);
       later(() => { c.owner.emit('closed', {connId}); if (p) p.owner.emit('closed', {connId:c.peer}); });
     },
-    connIds(){ return [...conns.keys()]; }
+    connIds(owner){ return [...conns.keys()].filter(id => !owner || conns.get(id).owner === owner); },
+    // Like walking out of range: nothing arrives any more, and nobody is told the line is gone.
+    stall(){ conns.forEach((_, id) => stalled.add(id)); }
   };
   return net;
 }

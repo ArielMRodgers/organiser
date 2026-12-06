@@ -198,6 +198,9 @@ handle('export', async (text, defaultName) => {
 handle('exit', () => { if (win) win.close(); });
 
 let lan = null, bleScan = null;
+// Web Bluetooth gives the page its own id for a device, not the one select-bluetooth-device uses, so the
+// main process remembers which of its ids each page id came from.
+const bleIds = new Map();
 const toWin = (ev, p) => { if (win) win.webContents.send('lan:event', ev, p.bytes ? {...p, bytes:new Uint8Array(p.bytes)} : p); };
 handle('lan:start', async advert => {
   if (!lan){
@@ -214,10 +217,13 @@ handle('lan:close', connId => lan && lan.close(connId));
 // select-bluetooth-device handler below then hands back the first share device not already known.
 handle('ble:scan', async exclude => {
   if (!win || bleScan) return;
-  bleScan = {exclude:new Set(exclude), cb:null};
+  bleScan = {exclude:new Set(exclude.map(id => bleIds.get(id)).filter(Boolean)), cb:null, picked:null};
   const s = bleScan;
   s.timer = setTimeout(() => { if (bleScan === s){ bleScan = null; if (s.cb) s.cb(''); } }, 8000);
-  try { await win.webContents.executeJavaScript('window.__organiserBleScan ? window.__organiserBleScan() : null', true); }
+  try {
+    const pageId = await win.webContents.executeJavaScript('window.__organiserBleScan ? window.__organiserBleScan() : null', true);
+    if (pageId && s.picked) bleIds.set(pageId, s.picked);
+  }
   finally { clearTimeout(s.timer); if (bleScan === s) bleScan = null; }
 });
 
@@ -239,7 +245,7 @@ function createWindow(){
     if (!s){ cb(''); return; }
     s.cb = cb;
     const fresh = devices.find(d => !s.exclude.has(d.deviceId));
-    if (fresh){ bleScan = null; clearTimeout(s.timer); cb(fresh.deviceId); }
+    if (fresh){ bleScan = null; clearTimeout(s.timer); s.picked = fresh.deviceId; cb(fresh.deviceId); }
   });
   win.on('close', e => {
     if (allowClose) return;

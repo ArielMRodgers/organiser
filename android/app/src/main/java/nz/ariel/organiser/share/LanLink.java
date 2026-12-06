@@ -28,7 +28,7 @@ import java.util.concurrent.Executors;
 class LanLink {
     static final String TYPE = "_organiser._tcp";
     private static final String LINK = "lan";
-    private static final int MAX_FRAME = 256 * 1024 * 1024;
+    private static final int MAX_FRAME = 64 * 1024 * 1024;
 
     interface Done { void ok(String connId); void fail(String message); }
 

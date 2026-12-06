@@ -279,6 +279,8 @@ public class SharePlugin extends Plugin {
             byte[] apk = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
             getContext().startActivity(ApkTool.installIntent(getContext(), apk));
             call.resolve();
+        } catch (java.io.IOException e) {
+            call.reject(e.getMessage());
         } catch (Exception e) {
             call.reject("Could not open the installer");
         }

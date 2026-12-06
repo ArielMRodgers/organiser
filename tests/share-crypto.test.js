@@ -29,3 +29,10 @@ test('seal/open round-trips and fails with another session key', async () => {
   assert.deepEqual(await open(k, sealed), new Uint8Array([1, 2, 3]));
   await assert.rejects(open(other, sealed));
 });
+
+test('codeFromFingerprint matches the code from the public key', async () => {
+  const { codeFromFingerprint, deviceIdentity } = await import('../www/js/share/crypto.js');
+  const m = {}; const id = await deviceIdentity({ getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } });
+  assert.equal(codeFromFingerprint(id.fp), id.code);
+  assert.equal(codeFromFingerprint('nothex'), null);
+});

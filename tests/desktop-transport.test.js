@@ -16,3 +16,10 @@ test('Bluetooth chunks are at most 180 bytes and reassemble into the same messag
   assert.deepEqual([...got[0]], [...a]);
   assert.equal(new TextDecoder().decode(got[1]), 'second');
 });
+
+test('the Bluetooth reassembler refuses a frame bigger than the cap', () => {
+  let over = 0;
+  const feed = createFramer(() => {}, () => over++);
+  feed(new Uint8Array([0xff, 0xff, 0xff, 0xff, 1, 2]));
+  assert.equal(over, 1);
+});

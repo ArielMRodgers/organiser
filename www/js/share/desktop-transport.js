@@ -8,7 +8,8 @@ const CHUNK = 180, SCAN_MS = 10000;
 
 // Reassembles 4-byte length-prefixed messages from chunks of any size. Each message's buffer is allocated once,
 // because a big note arrives as tens of thousands of 180-byte notifications.
-export function createFramer(onMessage){
+export const MAX_FRAME = 64 * 1024 * 1024;
+export function createFramer(onMessage, onOverflow = () => {}){
   const head = new Uint8Array(4);
   let headLen = 0, msg = null, filled = 0;
   return bytes => {
@@ -18,7 +19,11 @@ export function createFramer(onMessage){
         const n = Math.min(4 - headLen, bytes.length - i);
         head.set(bytes.subarray(i, i + n), headLen); headLen += n; i += n;
         if (headLen < 4) return;
-        msg = new Uint8Array(new DataView(head.buffer).getUint32(0)); filled = 0; headLen = 0;
+        const len = new DataView(head.buffer).getUint32(0);
+        headLen = 0;
+        // The largest real message is the app itself; a bigger claim is a broken or hostile peer.
+        if (len > MAX_FRAME){ onOverflow(); return; }
+        msg = new Uint8Array(len); filled = 0;
       }
       const n = Math.min(msg.length - filled, bytes.length - i);
       msg.set(bytes.subarray(i, i + n), filled); filled += n; i += n;
@@ -54,13 +59,24 @@ export function createDesktopTransport(desk){
     const service = await entry.device.gatt.getPrimaryService(SHARE_SERVICE_UUID);
     const rx = await service.getCharacteristic(RX_UUID), tx = await service.getCharacteristic(TX_UUID);
     const connId = 'ble-' + entry.device.id;
-    const feed = createFramer(bytes => emit('data', {connId, bytes}));
+    let dead = false;
+    const feed = createFramer(bytes => { if (!dead) emit('data', {connId, bytes}); }, () => { dead = true; closeBle(connId); });
     const onValue = e => { const v = e.target.value; feed(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
     tx.addEventListener('characteristicvaluechanged', onValue);
     await tx.startNotifications();
     bleConns.set(connId, {entry, rx, tx, onValue, chain:Promise.resolve()});
     entry.connId = connId;
     return connId;
+  }
+
+  async function closeBle(connId){
+    const c = bleConns.get(connId);
+    if (!c) return;
+    bleConns.delete(connId);
+    c.entry.connId = null;
+    c.tx.removeEventListener('characteristicvaluechanged', c.onValue);
+    try { c.entry.device.gatt.disconnect(); } catch {}
+    emit('closed', {connId});
   }
 
   function dropBle(id){
@@ -75,7 +91,7 @@ export function createDesktopTransport(desk){
   window.__organiserBleScan = async () => {
     let device;
     try { device = await bt.requestDevice({filters:[{services:[SHARE_SERVICE_UUID]}]}); } catch { return; }
-    if (devices.has(device.id)) return;
+    if (devices.has(device.id)) return device.id;
     const entry = {device, connId:null};
     devices.set(device.id, entry);
     device.addEventListener('gattserverdisconnected', () => dropBle(device.id));
@@ -88,6 +104,7 @@ export function createDesktopTransport(desk){
       // The phone can't reach out to the PC over Bluetooth, so the PC opens the line straight away; that is
       // how the phone learns the PC is there.
       emit('incoming', {connId:await openBle(entry), link:'ble'});
+      return device.id;
     } catch {
       devices.delete(device.id);
       try { device.gatt.disconnect(); } catch {}
@@ -137,14 +154,8 @@ export function createDesktopTransport(desk){
       });
       return c.chain;
     },
-    async close(connId){
-      const c = bleConns.get(connId);
-      if (!c) return desk.lan.close(connId);
-      bleConns.delete(connId);
-      c.entry.connId = null;
-      c.tx.removeEventListener('characteristicvaluechanged', c.onValue);
-      try { c.entry.device.gatt.disconnect(); } catch {}
-      emit('closed', {connId});
+    close(connId){
+      return bleConns.has(connId) ? closeBle(connId) : desk.lan.close(connId);
     },
     // Minimising the PC app doesn't stop sharing, and Windows has no notification for it.
     async background(){},

@@ -42,11 +42,18 @@ export function planApproveAll(data){
     if (seen.has(k)) return {overwrites:[], stop:`Two notes to review are both called '${seen.get(k)}'. Review them one at a time.`};
     seen.set(k, p.title);
   }
-  const overwrites = [];
+  const overwrites = [], bySrc = new Map(), byTarget = new Map();
+  // Two versions of one note would overwrite each other one after the other, losing the first without asking.
+  const same = (a, b) => ({overwrites:[], stop:`'${a}' and '${b}' are versions of the same note. Review them one at a time.`});
   for (const p of pile){
     const m = matchFor(data, p);
     if (m.clash) return {overwrites:[], stop:`'${p.title}' matches one of your notes by origin and another by title. Review it on its own.`};
-    if (m.target) overwrites.push({title:m.target.title, newer:m.newer});
+    if (p.srcId){ if (bySrc.has(p.srcId)) return same(bySrc.get(p.srcId), p.title); bySrc.set(p.srcId, p.title); }
+    if (m.target){
+      if (byTarget.has(m.target)) return same(byTarget.get(m.target), p.title);
+      byTarget.set(m.target, p.title);
+      overwrites.push({title:m.target.title, newer:m.newer});
+    }
   }
   return {overwrites, stop:null};
 }

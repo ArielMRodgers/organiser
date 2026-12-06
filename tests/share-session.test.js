@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakeNetwork } from './fake-transport.js';
-import { deviceIdentity } from '../www/js/share/crypto.js';
+import { deviceIdentity, sessionKey, seal, codeFromFingerprint } from '../www/js/share/crypto.js';
+import { encode } from '../www/js/share/protocol.js';
 import { createShareSession } from '../www/js/share/session.js';
 
 const store = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = String(v); } }; };
@@ -10,11 +11,19 @@ const until = async (cond, ms = 3000) => { const t = Date.now(); while (!cond())
 
 async function device(net, id, name, opts = {}){
   const transport = net.device(id, { links: opts.links });
-  const events = [];
-  const s = createShareSession({ transport, identity: await deviceIdentity(store()), name, appVersion: opts.app || '2.0.0', platform: 'test',
+  if (opts.advert) { const start = transport.start; transport.start = a => start({ ...a, ...opts.advert }); }
+  const events = [], identity = await deviceIdentity(store());
+  const s = createShareSession({ transport, identity, name, appVersion: opts.app || '2.0.0', platform: 'test', idleMs: opts.idleMs,
     protocol: opts.protocol, liveItems: () => opts.live || [], onEvent: e => { events.push(e); if (opts.onEvent) opts.onEvent(e, s); } });
   await s.start();
-  return { s, events, transport, of: type => events.filter(e => e.type === type) };
+  return { s, events, transport, identity, of: type => events.filter(e => e.type === type) };
+}
+
+// Sends an encrypted message the way a hostile peer would, bypassing the session's own rules.
+async function inject(net, from, to, msg, binary){
+  const key = await sessionKey(from.identity, to.identity.publicRaw);
+  const [connId] = net.connIds(from.transport);
+  await from.transport.send(connId, await seal(key, encode(msg, binary)));
 }
 
 test('people merge one peer seen on two links, best link by preference order', async () => {
@@ -138,4 +147,71 @@ test('background text set while transferring and cleared after', async () => {
   await until(() => a.of('finished').length && a.transport.backgroundCalls.at(-1) === null);
   assert.match(a.transport.backgroundCalls.find(t => t), /^Organiser: sending to Sam [2-9A-Z]{3}/);
   assert.match(b.transport.backgroundCalls.find(t => t), /^Organiser: receiving from Ariel/);
+});
+
+test('a stranger copying an advert never gets the notes', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel');
+  const b = await device(net, 'B', 'Sam');
+  await until(() => a.s.people().length === 1);
+  const victim = a.s.people()[0];
+  const m = await device(net, 'M', 'Mallory', { advert: { fp: victim.fp, name: 'Sam', code: 'ZZZ' } });
+  await until(() => a.s.people()[0].links.length === 1 && m.transport.started);
+  assert.equal(a.s.people().length, 1);
+  assert.equal(a.s.people()[0].code, codeFromFingerprint(victim.fp));
+  a.s.nominate(victim.fp, true);
+  a.s.send([note('1', 'Secret')], {});
+  await until(() => a.of('finished').length);
+  assert.equal(a.of('finished')[0].stopped, true);
+  assert.equal(m.of('offer').length, 0);
+  assert.equal(b.of('offer').length, 0);
+});
+
+test('notes pushed before the offer is accepted are ignored', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel');
+  const b = await device(net, 'B', 'Sam');
+  await until(() => a.s.people().length === 1);
+  a.s.nominate(a.s.people()[0].fp, true);
+  a.s.send([note('1', 'One')], {});
+  await until(() => b.of('offer').length);
+  const transferId = b.of('offer')[0].transferId;
+  await inject(net, a, b, { type: 'note', transferId, item: note('1', 'One'), size: 10 });
+  await inject(net, a, b, { type: 'done', transferId });
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(b.of('received').length, 0);
+  assert.equal(b.of('finished').length, 0);
+});
+
+test('an app file is only taken after asking for it, and only once', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel', { app: '2.0.0' });
+  const b = await device(net, 'B', 'Sam', { app: '2.1.0' });
+  await until(() => a.s.people().length === 1);
+  a.s.nominate(a.s.people()[0].fp, true);
+  await until(() => a.of('update').length);
+  await inject(net, b, a, { type: 'apk', version: '9.9.9' }, new Uint8Array([9]));
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(a.of('apk').length, 0);
+  await a.s.requestUpdate(a.s.people()[0].fp);
+  await until(() => a.of('apk').length);
+  await inject(net, b, a, { type: 'apk', version: '9.9.9' }, new Uint8Array([9]));
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(a.of('apk').length, 1);
+});
+
+test('a line that goes silent mid-transfer ends as stopped on both sides', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel', { idleMs: 150 });
+  const b = await device(net, 'B', 'Sam', { idleMs: 150, onEvent: (e, s) => {
+    if (e.type === 'offer') s.respond(e.transferId, true);
+    if (e.type === 'progress' && e.direction === 'in') net.stall();
+  } });
+  await until(() => a.s.people().length === 1);
+  a.s.nominate(a.s.people()[0].fp, true);
+  a.s.send([1, 2, 3].map(i => note(String(i), 'N' + i)), {});
+  await until(() => a.of('finished').length && b.of('finished').length, 3000);
+  assert.equal(a.of('finished')[0].stopped, true);
+  assert.equal(b.of('finished')[0].stopped, true);
+  assert.equal(b.of('received')[0].items.length, 1);
 });

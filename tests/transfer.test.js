@@ -56,3 +56,17 @@ test('taggedItems all vs any ignores filter text', () => {
   assert.deepEqual(taggedItems(d, new Set(['a', 'b']), false).map(i => i.id), ['1', '2']);
   assert.deepEqual(taggedItems(d, new Set(), true).map(i => i.id), ['1', '2']);
 });
+
+test('cleanIncoming repairs malformed notes and drops unsafe pictures and colours', async () => {
+  const { cleanIncoming } = await import('../www/js/transfer.js');
+  const r = cleanIncoming([{ id: 'a', title: 'A', notes: 5, images: ['https://evil/x.png', 'data:image/png;base64,AA'], updated: 'x' }, null, 'junk'],
+    { kicks: { name: 'Red', hex: '#d64040' }, bad: { name: 'X', hex: 'red;background:url(https://e)' }, none: null });
+  assert.equal(r.items.length, 1);
+  const it = r.items[0];
+  assert.deepEqual(it.tags, []);
+  assert.equal(it.notes, '5');
+  assert.deepEqual(it.images, ['data:image/png;base64,AA']);
+  assert.ok(Number.isFinite(it.updated));
+  assert.deepEqual(r.colors, { kicks: { name: 'Red', hex: '#d64040' } });
+  assert.deepEqual(cleanIncoming(undefined, undefined), { items: [], colors: {} });
+});

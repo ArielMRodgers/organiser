@@ -61,3 +61,19 @@ test('two LAN instances find each other, connect and move 5 MB intact', async ()
     await a.stop(); await b.stop();
   }
 });
+
+test('a frame announcing more than the cap closes the connection', async () => {
+  const a = createLan({advert:advert('cccc3333', 'Ariel')});
+  const b = createLan({advert:advert('dddd4444', 'Sam')});
+  try {
+    const foundByA = waitFor(a, 'found', p => p.advert.fp === 'dddd4444');
+    await a.start(); await b.start();
+    const found = await foundByA;
+    const incoming = waitFor(b, 'incoming');
+    const connId = await a.connect(found.peerId);
+    const {connId:bConn} = await incoming;
+    const closed = waitFor(b, 'closed', p => p.connId === bConn);
+    a.send(connId, new Uint8Array(70 * 1024 * 1024)).catch(() => {});
+    await closed;
+  } finally { await a.stop(); await b.stop(); }
+});

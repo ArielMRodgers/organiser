@@ -50,6 +50,7 @@ class BleLink {
 
     private static final class Central {
         BluetoothDevice device;
+        boolean announced = false;
         int mtu = 23;
         final ByteArrayOutputStream prepared = new ByteArrayOutputStream();
         final Semaphore sent = new Semaphore(0);
@@ -110,13 +111,14 @@ class BleLink {
         @Override public void onConnectionStateChange(BluetoothDevice d, int status, int state) {
             String id = connId(d);
             if (state == BluetoothProfile.STATE_CONNECTED && !centrals.containsKey(id)) {
+                // Not a share line yet: it becomes one when the PC subscribes to TX (see onDescriptorWriteRequest).
+                // Until then the phone's hello would be lost, and a watch or headphones never subscribe at all.
                 Central c = new Central();
                 c.device = d;
                 centrals.put(id, c);
-                sink.incoming(id, LINK);
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                 Central c = centrals.remove(id);
-                if (c != null) { c.writer.shutdownNow(); sink.closed(id); }
+                if (c != null) { c.writer.shutdownNow(); if (c.announced) sink.closed(id); }
             }
         }
         @Override public void onMtuChanged(BluetoothDevice d, int mtu) {
@@ -130,7 +132,7 @@ class BleLink {
         @Override public void onCharacteristicWriteRequest(BluetoothDevice d, int req, BluetoothGattCharacteristic ch, boolean prepared, boolean needsResponse, int offset, byte[] value) {
             String id = connId(d);
             Central c = centrals.get(id);
-            boolean ok = c != null && RX.equals(ch.getUuid());
+            boolean ok = c != null && c.announced && RX.equals(ch.getUuid());
             if (ok) {
                 // A chunk longer than the link's packet size arrives as a prepared (queued) write, committed in onExecuteWrite.
                 if (prepared) c.prepared.write(value, 0, value.length); else feed(id, c, value);
@@ -148,6 +150,11 @@ class BleLink {
         }
         @Override public void onDescriptorWriteRequest(BluetoothDevice d, int req, BluetoothGattDescriptor desc, boolean prepared, boolean needsResponse, int offset, byte[] value) {
             if (needsResponse) server.sendResponse(d, req, BluetoothGatt.GATT_SUCCESS, offset, value);
+            String id = connId(d);
+            Central c = centrals.get(id);
+            boolean subscribe = CCCD.equals(desc.getUuid()) && TX.equals(desc.getCharacteristic().getUuid())
+                && Arrays.equals(value, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+            if (c != null && subscribe && !c.announced) { c.announced = true; sink.incoming(id, LINK); }
         }
         @Override public void onDescriptorReadRequest(BluetoothDevice d, int req, int offset, BluetoothGattDescriptor desc) {
             server.sendResponse(d, req, BluetoothGatt.GATT_SUCCESS, 0, BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE);
@@ -208,7 +215,7 @@ class BleLink {
 
     void send(String connId, byte[] bytes, Done done) {
         Central c = centrals.get(connId);
-        if (c == null || server == null) { done.fail("closed"); return; }
+        if (c == null || !c.announced || server == null) { done.fail("closed"); return; }
         c.writer.execute(() -> {
             ByteBuffer all = ByteBuffer.allocate(4 + bytes.length).putInt(bytes.length).put(bytes);
             byte[] frame = all.array();

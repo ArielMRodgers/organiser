@@ -142,3 +142,13 @@ test('renamePileTag all renames across the pile and merges into a known tag', ()
   renamePileTag(d, d.items[2], 'Other', 'Else', false);
   assert.deepEqual(d.items[2].tags, ['kicks', 'Else']);
 });
+
+test('planApproveAll stops when two pile notes come from the same original note', () => {
+  const d = lib([note({ id: 'p1', title: 'Kicks v2', review: true, srcId: 'x', from: 'Bob' }), note({ id: 'p2', title: 'Kick drill', review: true, srcId: 'x', from: 'Carol' })]);
+  assert.match(planApproveAll(d).stop, /same note/);
+});
+
+test('planApproveAll stops when two pile notes would replace the same library note', () => {
+  const d = lib([note({ id: 'x', title: 'Kicks' }), note({ id: 'p1', title: 'Kicks', review: true, srcId: 'a' }), note({ id: 'p2', title: 'Other', review: true, srcId: 'x' })]);
+  assert.match(planApproveAll(d).stop, /same note/);
+});

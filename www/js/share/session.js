@@ -1,5 +1,5 @@
 import { PROTOCOL, encode, decode, toB64, fromB64 } from './protocol.js';
-import { sessionKey, seal, open, fingerprint, codeFromPublic } from './crypto.js';
+import { sessionKey, seal, open, fingerprint, codeFromFingerprint } from './crypto.js';
 import { noteHash } from '../review.js';
 
 const PREFERENCE = ['nearby-wifi', 'lan', 'nearby', 'ble'];
@@ -12,9 +12,9 @@ function semverCmp(a, b){
   return 0;
 }
 
-export function createShareSession({transport, identity, name, appVersion, platform, onEvent, liveItems = () => [], protocol = PROTOCOL, now = Date.now}){
+export function createShareSession({transport, identity, name, appVersion, platform, onEvent, liveItems = () => [], protocol = PROTOCOL, now = Date.now, idleMs = 45000}){
   const peers = new Map(), conns = new Map(), transfers = new Map(), speed = {};
-  let sharing = false, lastBackground;
+  let sharing = false, lastBackground, watchdog = null;
   const emit = e => onEvent && onEvent(e);
   const label = p => p.name + ' ' + p.code;
   const me = () => name + ' ' + identity.code;
@@ -44,6 +44,23 @@ export function createShareSession({transport, identity, name, appVersion, platf
       text = 'Organiser: ' + (running.dir === 'out' ? 'sending to ' : 'receiving from ') + label(p) + ', ' + left + ' min left';
     }
     if (text !== lastBackground){ lastBackground = text; transport.background(text).catch(() => {}); }
+    watch();
+  }
+
+  // A phone walking out of range sends no goodbye, so a transfer that hears nothing for idleMs is ended here.
+  function watch(){
+    const busy = [...transfers.values()].some(t => !t.finished && t.state === 'sending');
+    if (busy && !watchdog) watchdog = setInterval(checkIdle, Math.min(5000, Math.max(20, idleMs / 3)));
+    if (!busy && watchdog){ clearInterval(watchdog); watchdog = null; }
+  }
+  function checkIdle(){
+    for (const t of transfers.values()){
+      if (t.finished || t.state !== 'sending' || now() - t.seen <= idleMs) continue;
+      const id = t.conn.id;
+      transport.close(id).catch(() => {});
+      onClosed(id);
+    }
+    watch();
   }
 
   function secondsLeft(t){
@@ -56,9 +73,10 @@ export function createShareSession({transport, identity, name, appVersion, platf
     await transport.send(conn.id, await seal(conn.key, encode(msg, binary)));
   }
 
-  function setupConn(id, link){
-    const conn = {id, link, key:null, fp:null, chain:Promise.resolve()};
-    conn.ready = new Promise(res => { conn.resolve = res; });
+  function setupConn(id, link, expectFp = null){
+    const conn = {id, link, key:null, fp:null, expectFp, chain:Promise.resolve()};
+    conn.ready = new Promise((res, rej) => { conn.resolve = res; conn.reject = rej; });
+    conn.ready.catch(() => {});
     conns.set(id, conn);
     transport.send(id, encode({type:'hello', protocol, app:appVersion, name, platform, publicKey:toB64(identity.publicRaw),
       canSendApk:platform === 'android'})).catch(() => {});
@@ -66,11 +84,25 @@ export function createShareSession({transport, identity, name, appVersion, platf
   }
 
   async function handleHello(conn, msg){
+    if (conn.fp || typeof msg.publicKey !== 'string') return;
     const raw = fromB64(msg.publicKey), fp = await fingerprint(raw);
+    // A line opened to a nominated person must be answered by that person's key; anyone can copy an advert.
+    if (conn.expectFp && fp !== conn.expectFp){
+      const p = peers.get(conn.expectFp);
+      if (p){
+        p.links = p.links.filter(l => l.peerId !== conn.peerId);
+        if (p.conn === conn) p.conn = null;
+      }
+      conn.reject(new Error('Someone else answered'));
+      transport.close(conn.id).catch(() => {});
+      onClosed(conn.id);
+      return;
+    }
     conn.key = await sessionKey(identity, raw);
     conn.fp = fp;
     const p = peer(fp);
-    Object.assign(p, {name:msg.name, code:await codeFromPublic(raw), app:msg.app, proto:msg.protocol, platform:msg.platform, canSendApk:msg.canSendApk});
+    Object.assign(p, {name:String(msg.name || '').slice(0, 60), code:codeFromFingerprint(fp), app:String(msg.app || ''), proto:msg.protocol,
+      platform:String(msg.platform || ''), canSendApk:!!msg.canSendApk, verified:true});
     if (!p.conn) p.conn = conn;
     if (semverCmp(msg.app, appVersion) > 0) emit({type:'update', fp, version:msg.app, canSendApk:!!msg.canSendApk && platform === 'android'});
     conn.resolve();
@@ -85,16 +117,25 @@ export function createShareSession({transport, identity, name, appVersion, platf
     }
     const {msg, binary} = decode(await open(conn.key, bytes));
     const t = transfers.get(msg.transferId);
+    // Every message must fit the transfer's state and arrive on that transfer's own line; anything else is dropped.
+    const mine = t && t.conn === conn && !t.finished;
+    const outOffered = mine && t.dir === 'out' && t.state === 'offered';
+    const inSending = mine && t.dir === 'in' && t.state === 'sending';
     switch (msg.type){
-      case 'offer': return onOffer(conn, msg);
+      case 'offer': return !t && Array.isArray(msg.manifest) && onOffer(conn, msg);
       // Not awaited: the send loop waits for acks, which arrive on this same message queue.
-      case 'accept': if (t) runSend(t, new Set(msg.skip)); return;
-      case 'decline': return t && finish(t, {declined:true});
-      case 'note': return t && onNote(t, msg);
-      case 'ack': return t && t.acks && t.acks(msg);
-      case 'done': return t && onDone(t);
+      case 'accept': if (outOffered) runSend(t, new Set(Array.isArray(msg.skip) ? msg.skip : [])); return;
+      case 'decline': return outOffered && finish(t, {declined:true});
+      case 'note': return inSending && msg.item && typeof msg.item === 'object' && onNote(t, msg);
+      case 'ack': return mine && t.dir === 'out' && t.acks && msg.id === t.inFlight && t.acks(msg);
+      case 'done': return inSending && onDone(t);
       case 'update-request': return sendApk(conn);
-      case 'apk': return emit({type:'apk', fp:conn.fp, version:msg.version, bytes:binary});
+      case 'apk': {
+        const p = peer(conn.fp);
+        if (!p.updateAsked) return;
+        p.updateAsked = false;
+        return emit({type:'apk', fp:conn.fp, version:msg.version, bytes:binary});
+      }
     }
   }
 
@@ -113,14 +154,16 @@ export function createShareSession({transport, identity, name, appVersion, platf
     if (!t || t.dir !== 'in' || t.state !== 'offered') return;
     if (!accept){ t.state = 'declined'; t.finished = true; await sendMsg(t.conn, {type:'decline', transferId}); return; }
     t.state = 'sending';
+    t.seen = now();
     updateBackground();
     await sendMsg(t.conn, {type:'accept', transferId, skip:t.skip});
     if (!t.total) onDone(t);
   }
 
   function onNote(t, msg){
+    t.seen = now();
     t.items.push(msg.item);
-    t.doneBytes += msg.size;
+    t.doneBytes += Number(msg.size) || 0;
     sendMsg(t.conn, {type:'ack', transferId:t.id, id:msg.item.id, size:msg.size}).catch(() => {});
     emit({type:'progress', transferId:t.id, fp:t.fp, direction:'in', done:t.items.length, total:t.total, secondsLeft:secondsLeft(t)});
     updateBackground();
@@ -148,14 +191,17 @@ export function createShareSession({transport, identity, name, appVersion, platf
     t.total = todo.length;
     t.totalBytes = todo.reduce((n, x) => n + x.size, 0);
     t.acked = 0;
+    t.seen = now();
     updateBackground();
     const started = now();
     for (const x of todo){
       if (t.finished) return;
       const acked = new Promise(res => { t.acks = res; });
+      t.inFlight = x.item.id;
       try { await sendMsg(t.conn, {type:'note', transferId:t.id, item:x.item, size:x.size}); } catch(e){ return finish(t, {stopped:true}); }
       await acked;
       if (t.finished) return;
+      t.seen = now();
       t.acked++; t.doneBytes += x.size;
       const secs = Math.max(0.001, (now() - started) / 1000);
       speed[linkName(linkFor(peer(t.fp)) || {link:t.conn.link})] = t.doneBytes / secs;
@@ -171,7 +217,8 @@ export function createShareSession({transport, identity, name, appVersion, platf
     const l = linkFor(p);
     if (!l) throw new Error('No link to ' + label(p));
     const id = await transport.connect(l.peerId, l.link);
-    const conn = conns.get(id) || setupConn(id, l.link);
+    const conn = conns.get(id) || setupConn(id, l.link, p.fp);
+    conn.peerId = l.peerId;
     p.conn = conn;
     return conn;
   }
@@ -199,15 +246,19 @@ export function createShareSession({transport, identity, name, appVersion, platf
       if (t.dir === 'in' && t.state === 'sending'){
         if (t.items.length) emit({type:'received', transferId:t.id, items:t.items, from:label(peer(t.fp)), colors:t.colors});
         finish(t, {stopped:true});
-      } else finish(t, {stopped:t.state === 'sending', declined:false});
+      } else finish(t, {stopped:t.state === 'sending' || t.state === 'offered', declined:false});
     }
     emit({type:'people'});
   }
 
   transport.on('found', ({peerId, link, advert, wifi}) => {
     if (!advert || advert.fp === identity.fp) return;
+    const code = codeFromFingerprint(advert.fp);
+    if (!code) return;
     const p = peer(advert.fp);
-    Object.assign(p, {name:advert.name, code:advert.code, app:advert.app, proto:advert.proto, platform:advert.platform});
+    // What a hello proved isn't overwritten by an advert, which anyone could send.
+    if (!p.verified) Object.assign(p, {name:String(advert.name || '').slice(0, 60), app:String(advert.app || ''), proto:advert.proto, platform:String(advert.platform || '')});
+    p.code = code;
     p.links = p.links.filter(l => l.link !== link).concat({link, peerId, wifi:!!wifi});
     emit({type:'people'});
   });
@@ -266,7 +317,9 @@ export function createShareSession({transport, identity, name, appVersion, platf
     respond,
     async requestUpdate(fp){
       const p = peers.get(fp);
-      if (p) await sendMsg(await connectTo(p), {type:'update-request'});
+      if (!p) return;
+      p.updateAsked = true;
+      await sendMsg(await connectTo(p), {type:'update-request'});
     },
     transfersRunning(){ return [...transfers.values()].some(t => !t.finished && t.state === 'sending'); }
   };

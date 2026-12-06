@@ -32,6 +32,8 @@ import java.util.concurrent.Executors;
 class NearbyLink {
     static final String SERVICE_ID = "nz.ariel.organiser.share";
     private static final String LINK = "nearby";
+    // The largest real message is the app itself; matches the cap on the other links.
+    private static final int MAX_MESSAGE = 64 * 1024 * 1024;
 
     interface Done { void ok(String connId); void fail(String message); }
 
@@ -107,7 +109,10 @@ class NearbyLink {
                     try (InputStream s = in) {
                         ByteArrayOutputStream out = new ByteArrayOutputStream();
                         byte[] buf = new byte[65536];
-                        for (int n; (n = s.read(buf)) != -1; ) out.write(buf, 0, n);
+                        for (int n; (n = s.read(buf)) != -1; ) {
+                            out.write(buf, 0, n);
+                            if (out.size() > MAX_MESSAGE) throw new java.io.IOException("message too big");
+                        }
                         sink.data(connId(endpointId), out.toByteArray());
                     } catch (Exception e) {
                         close(connId(endpointId));

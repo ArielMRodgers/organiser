@@ -6,12 +6,15 @@ const ECDH = {name:'ECDH', namedCurve:'P-256'};
 const sha256 = async bytes => new Uint8Array(await subtle().digest('SHA-256', bytes));
 const hex = bytes => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
 
-export async function codeFromPublic(raw){
-  const h = await sha256(raw);
-  const bits = (h[0] << 7) | (h[1] >> 1);
+// The code is worked out from the fingerprint, never taken from what a peer says, so it can't be faked
+// without also faking the key that a hello later proves.
+export function codeFromFingerprint(fp){
+  if (typeof fp !== 'string' || !/^[0-9a-f]{64}$/.test(fp)) return null;
+  const bits = (parseInt(fp.slice(0, 2), 16) << 7) | (parseInt(fp.slice(2, 4), 16) >> 1);
   // 31 symbols, so each 5-bit group is folded into range; the small bias doesn't matter for telling people apart.
   return [10, 5, 0].map(s => CODE_ALPHABET[((bits >> s) & 31) % CODE_ALPHABET.length]).join('');
 }
+export async function codeFromPublic(raw){ return codeFromFingerprint(hex(await sha256(raw))); }
 
 export async function deviceIdentity(store = localStorage){
   let saved = null;

@@ -5,7 +5,7 @@ import {createSaver} from './storage.js';
 import {titleError, findDuplicateTitles, liveItems} from './titles.js';
 import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
 import {matchFor, planApproveAll, approve, approveAll, renamePileTag, addToPile} from './review.js';
-import {tagColourMap} from './transfer.js';
+import {tagColourMap, cleanIncoming} from './transfer.js';
 import {deviceIdentity} from './share/crypto.js';
 import {createShareSession} from './share/session.js';
 import {APP_VERSION} from './version.js';
@@ -883,7 +883,8 @@ async function onShareEvent(e){
   else if (e.type === 'progress')
     bar(e.transferId, (e.direction === 'out' ? 'Sending to ' : 'Receiving from ') + who(e.fp) + ' \u00b7 ' + fmtTime(e.secondsLeft) + ' left', e.done / Math.max(1, e.total));
   else if (e.type === 'received'){
-    await addToPile(data, e.items, {from:e.from, colors:e.colors});
+    const c = cleanIncoming(e.items, e.colors);
+    await addToPile(data, c.items, {from:e.from, colors:c.colors});
     changed();
   }
   else if (e.type === 'finished') endBar(e.transferId, finishedText(e));

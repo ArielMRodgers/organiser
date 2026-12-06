@@ -8,7 +8,7 @@ import {randomBytes} from 'node:crypto';
 const GROUP = '224.0.0.251', MDNS_PORT = 5353, SERVICE = '_organiser._tcp.local';
 const TYPE = {A:1, PTR:12, TXT:16, SRV:33, ANY:255};
 const TYPE_NAME = Object.fromEntries(Object.entries(TYPE).map(([k, v]) => [v, k]));
-const TTL = 120, REFRESH_MS = 10000, EXPIRE_MS = 35000, MAX_FRAME = 256 * 1024 * 1024;
+const TTL = 120, REFRESH_MS = 10000, EXPIRE_MS = 35000, MAX_FRAME = 64 * 1024 * 1024;
 
 function encodeName(name){
   const parts = name.split('.').filter(Boolean).map(l => {

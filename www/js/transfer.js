@@ -1,4 +1,4 @@
-import { key, mergeData } from './data.js';
+import { key, mergeData, normalize, parseHex, rgbToHex } from './data.js';
 import { titleKey, liveItems } from './titles.js';
 import { addToPile } from './review.js';
 
@@ -23,6 +23,19 @@ export async function importInto(data, incoming, mode, fileName){
 
 export function importForReview(data, incoming, fileName){
   return addToPile(data, liveItems(incoming), {from:'File: ' + fileName, colors:tagColourMap(incoming)});
+}
+
+// Notes from another device are untrusted: same repairs as loading a file, and only well-formed colours.
+export function cleanIncoming(items, colors){
+  const list = (Array.isArray(items) ? items : []).filter(x => x && typeof x === 'object' && !Array.isArray(x));
+  const out = normalize({items:list}).items.map(i => ({...i,
+    created:Number.isFinite(i.created) ? i.created : Date.now(), updated:Number.isFinite(i.updated) ? i.updated : Date.now()}));
+  const cols = {};
+  Object.entries(colors && typeof colors === 'object' ? colors : {}).forEach(([k, c]) => {
+    const rgb = c && typeof c === 'object' && parseHex(c.hex);
+    if (rgb) cols[key(k)] = {name:String(c.name || 'Colour').slice(0, 40), hex:rgbToHex(...rgb)};
+  });
+  return {items:out, colors:cols};
 }
 
 export function taggedItems(data, sel, matchAll){
