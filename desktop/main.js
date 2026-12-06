@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {createFolderFs, resolveDataDir, prepareFolderSwitch, loadSettings, writeSettings} from './files.js';
+import {createLan} from './lan.js';
 
 const here = import.meta.dirname;
 const wwwDir = path.join(here, 'www');
@@ -196,6 +197,30 @@ handle('export', async (text, defaultName) => {
 });
 handle('exit', () => { if (win) win.close(); });
 
+let lan = null, bleScan = null;
+const toWin = (ev, p) => { if (win) win.webContents.send('lan:event', ev, p.bytes ? {...p, bytes:new Uint8Array(p.bytes)} : p); };
+handle('lan:start', async advert => {
+  if (!lan){
+    lan = createLan({advert});
+    ['found', 'lost', 'incoming', 'data', 'closed'].forEach(ev => lan.on(ev, p => toWin(ev, p)));
+  }
+  await lan.start(advert);
+});
+handle('lan:stop', () => lan && lan.stop());
+handle('lan:connect', peerId => lan.connect(peerId));
+handle('lan:send', (connId, bytes) => lan.send(connId, bytes));
+handle('lan:close', connId => lan && lan.close(connId));
+// Web Bluetooth only scans inside a user gesture, so the main process starts each scan with one; the
+// select-bluetooth-device handler below then hands back the first share device not already known.
+handle('ble:scan', async exclude => {
+  if (!win || bleScan) return;
+  bleScan = {exclude:new Set(exclude), cb:null};
+  const s = bleScan;
+  s.timer = setTimeout(() => { if (bleScan === s){ bleScan = null; if (s.cb) s.cb(''); } }, 8000);
+  try { await win.webContents.executeJavaScript('window.__organiserBleScan ? window.__organiserBleScan() : null', true); }
+  finally { clearTimeout(s.timer); if (bleScan === s) bleScan = null; }
+});
+
 function createWindow(){
   win = new BrowserWindow({
     width: 1200, height: 850, minWidth: 360, minHeight: 400,
@@ -208,6 +233,14 @@ function createWindow(){
   });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) e.preventDefault(); });
   win.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
+  win.webContents.on('select-bluetooth-device', (e, devices, cb) => {
+    e.preventDefault();
+    const s = bleScan;
+    if (!s){ cb(''); return; }
+    s.cb = cb;
+    const fresh = devices.find(d => !s.exclude.has(d.deviceId));
+    if (fresh){ bleScan = null; clearTimeout(s.timer); cb(fresh.deviceId); }
+  });
   win.on('close', e => {
     if (allowClose) return;
     e.preventDefault();

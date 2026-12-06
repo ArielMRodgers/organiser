@@ -2,6 +2,7 @@ import { createFileStore } from './storage.js';
 import { normalize, parse } from './data.js';
 import { createWakeLock } from './wakelock.js';
 import { createBroadcastTransport } from './share/browser-transport.js';
+import { createDesktopTransport } from './share/desktop-transport.js';
 
 const LEGACY_LS_KEY = 'organiser-data-v1';
 
@@ -129,7 +130,7 @@ function desktopPlatform(bridge){
     desktop: true,
     kind: 'desktop',
     identityStore: localStorage,
-    share: null,
+    share: createDesktopTransport(bridge),
     store: createFileStore(fs),
     ready: Promise.resolve(),
     async exportBackup(data){
