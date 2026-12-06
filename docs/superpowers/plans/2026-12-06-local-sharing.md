@@ -28,7 +28,7 @@
 - The link preference order is: `nearby` with a Wi-Fi upgrade, `lan`, `nearby` without one, `ble`.
 - A person is shown as `Name ABC` everywhere (name, a space, the code).
 - Release: v2.0.0, a single release.
-- Comments only for a non-obvious why. Never push or tag without Ariel's direction. Work on branch `feature/local-sharing`.
+- Comments only for a non-obvious why. Never push or tag without the owner's direction. Work on branch `feature/local-sharing`.
 
 ## Review Focus
 
@@ -334,9 +334,9 @@
 
 ### Task 8: Android plugin (Nearby, LAN, BLE peripheral, background service, APK)
 
-**Prerequisite (ask Ariel at the start of this task):** compiling needs the Android SDK. Either:
+**Prerequisite (ask the owner at the start of this task):** compiling needs the Android SDK. Either:
 - install the free Android command-line tools locally (platform 37, build-tools, about 1.5 GB) and build with `cd android; .\gradlew assembleDebug`, or
-- with Ariel's OK, push the branch and let CI build.
+- with the owner's OK, push the branch and let CI build.
 
 **Files:**
 - Create, under `android/app/src/main/java/nz/ariel/organiser/share/`: `SharePlugin.java`, `NearbyLink.java`, `LanLink.java`, `BleLink.java`, `ShareService.java`, `ApkTool.java`; and `www/js/share/native-transport.js`.
@@ -364,7 +364,7 @@
 - **`background(text)`:** starts or updates `ShareService` with an ongoing notification showing `text`; `null` stops it.
 - **`ownApk()`:** reads `getApplicationInfo().sourceDir`. **`installApk(b64)`:** writes it to the cache, then `ACTION_VIEW` through FileProvider (asking for `REQUEST_INSTALL_PACKAGES` approval if needed).
 
-- [ ] **Step 1:** Settle the prerequisite with Ariel. Confirm against the current Nearby Connections and Android docs (Context7 or the web) for:
+- [ ] **Step 1:** Settle the prerequisite with the owner. Confirm against the current Nearby Connections and Android docs (Context7 or the web) for:
   - the permission list per SDK level;
   - the foreground service type for Android 14+;
   - the latest `play-services-nearby` version.
@@ -387,4 +387,4 @@
   - the APK update offer;
   - the Windows Firewall prompt.
 - [ ] **Step 3:** Run `npm test`. Expected: all pass. **Commit** `chore: v2.0.0`.
-- [ ] **Step 4:** Hand over to Ariel: he decides on the merge to main, the push and the `v2.0.0` tag.
+- [ ] **Step 4:** Hand over to the owner: they decide on the merge to main, the push and the `v2.0.0` tag.

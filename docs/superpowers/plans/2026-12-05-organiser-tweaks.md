@@ -18,7 +18,7 @@
 - The backfill never changes `updated` or any note's text.
 - No new framework or bundler. The plugin is accessed via `window.Capacitor.Plugins.KeepAwake`.
 - Comments only for a non-obvious why.
-- Never push or tag without Ariel's direction.
+- Never push or tag without the owner's direction.
 
 ## Review Focus
 
@@ -44,8 +44,8 @@
   - `settings.js`: `loadSettings(store = localStorage): {name: string}` returns `{name:''}` when the key is missing or the JSON is damaged. `saveSettings(s, store = localStorage): void`.
 
 - [ ] **Step 1: Write failing tests.**
-  - `normalize keeps editedBy`: `{title:'x', editedBy:'Ariel'}` gives `'Ariel'`; `editedBy: 5` gives `undefined`; `''` gives `undefined`.
-  - `backfill fills only missing and keeps updated`: items `[{editedBy:'Sam', updated:5},{updated:7}]` with `'Ariel'` return `1`; the second item becomes `'Ariel'` with `updated` still `7`, and the first stays `'Sam'`.
+  - `normalize keeps editedBy`: `{title:'x', editedBy:'Alex'}` gives `'Alex'`; `editedBy: 5` gives `undefined`; `''` gives `undefined`.
+  - `backfill fills only missing and keeps updated`: items `[{editedBy:'Sam', updated:5},{updated:7}]` with `'Alex'` return `1`; the second item becomes `'Alex'` with `updated` still `7`, and the first stays `'Sam'`.
   - `formatDate`: `new Date(2027, 10, 12).getTime()` gives `'12/11/2027'`; `new Date(2026, 0, 3)` gives `'03/01/2026'`.
   - `splitParagraphs`:
     - `'A\n\nB\n \n\nC'` gives `['A','B','C']`
@@ -53,7 +53,7 @@
     - `'single'` gives `['single']`
     - `''` gives `[]`
     - `'A\nstill A\n\nB'` gives `['A\nstill A','B']`
-  - `settings`, with a fake store `{getItem, setItem}`: missing gives `{name:''}`; damaged `'{'` gives `{name:''}`; saving then loading round-trips `{name:'Ariel'}`.
+  - `settings`, with a fake store `{getItem, setItem}`: missing gives `{name:''}`; damaged `'{'` gives `{name:''}`; saving then loading round-trips `{name:'Alex'}`.
 - [ ] **Step 2:** `npm test`. Expected: the new tests fail (missing exports or modules).
 - [ ] **Step 3:** Implement the code.
 - [ ] **Step 4:** `npm test`. Expected: all pass.
@@ -93,8 +93,8 @@
 - [ ] **Step 3:** DOM order for the back-button rule: `menuDlg`, `settingsDlg`, then (in Task 4) `readDlg`, then `lightbox` stays last.
 - [ ] **Step 4: Browser check:**
   - ☰ opens the menu, and Settings opens the dialog.
-  - Save "Ariel": every card shows `Last edited by Ariel · …`, and the dates don't change (compare before and after).
-  - Change the name to "Sam": existing cards still say Ariel. Edit one card and it now says Sam.
+  - Save "Alex": every card shows `Last edited by Alex · …`, and the dates don't change (compare before and after).
+  - Change the name to "Sam": existing cards still say Alex. Edit one card and it now says Sam.
   - Reload: the name stays.
   - Tap a tag and tap the pencil: neither opens Read (Read arrives in Task 4; recheck there).
 - [ ] **Step 5:** `npm test` passes. **Commit** `feat: menu with Settings and "Your name", one-time backfill`.
@@ -145,7 +145,7 @@
   - In Read, the screen stays awake for longer than the phone's normal sleep timeout.
   - Back closes Read and the menu.
   - Swipe works in Read.
-  - Settings backfills 92 notes as "Ariel".
+  - Settings backfills 92 notes as "Alex".
   - On Windows: Read and the menu.
 - [ ] **Step 2:** `npm test` passes. **Commit** `chore: v1.2.0`.
-- [ ] **Step 3:** Hand over: Ariel decides when to push and tag `v1.2.0`. That builds both the APK and the Windows installer.
+- [ ] **Step 3:** Hand over: The owner decides when to push and tag `v1.2.0`. That builds both the APK and the Windows installer.

@@ -9,7 +9,7 @@ const pile = d => d.items.filter(i => i.review === true);
 
 test('noteHash ignores title case, tag order and editor', async () => {
   const a = await noteHash(note({ title: 'Bow', tags: ['A', 'b'], editedBy: 'Sam' }));
-  const b = await noteHash(note({ title: ' bow ', tags: ['B', 'a'], editedBy: 'Ariel', updated: 9 }));
+  const b = await noteHash(note({ title: ' bow ', tags: ['B', 'a'], editedBy: 'Alex', updated: 9 }));
   assert.equal(a, b);
   assert.notEqual(a, await noteHash(note({ title: 'Bow', tags: ['A', 'b'], notes: 'x' })));
 });
@@ -80,14 +80,14 @@ test('planApproveAll stops on clash', () => {
 });
 
 test('approve replace keeps target id and editedBy unless edited', () => {
-  const d = lib([note({ id: 'x', title: 'X', notes: 'old', editedBy: 'Ariel' }), note({ id: 'p', title: 'x', notes: 'new', review: true, srcId: 's', from: 'Sam QX4', editedBy: 'Sam', updated: 50, sentUpdated: 5 })]);
-  approve(d, d.items[1], { mode: 'replace', editorName: 'Ariel', edited: false });
+  const d = lib([note({ id: 'x', title: 'X', notes: 'old', editedBy: 'Alex' }), note({ id: 'p', title: 'x', notes: 'new', review: true, srcId: 's', from: 'Sam QX4', editedBy: 'Sam', updated: 50, sentUpdated: 5 })]);
+  approve(d, d.items[1], { mode: 'replace', editorName: 'Alex', edited: false });
   assert.equal(d.items.length, 1);
   assert.deepEqual([d.items[0].id, d.items[0].notes, d.items[0].editedBy, d.items[0].from, d.items[0].updated], ['x', 'new', 'Sam', 'Sam QX4', 50]);
   assert.equal('review' in d.items[0], false);
   const d2 = lib([note({ id: 'x', title: 'X' }), note({ id: 'p', title: 'X', review: true, srcId: 's', editedBy: 'Sam' })]);
-  approve(d2, d2.items[1], { mode: 'replace', editorName: 'Ariel', edited: true });
-  assert.equal(d2.items[0].editedBy, 'Ariel');
+  approve(d2, d2.items[1], { mode: 'replace', editorName: 'Alex', edited: true });
+  assert.equal(d2.items[0].editedBy, 'Alex');
 });
 
 test('approve rename gives new id on id clash and checks the title', () => {
@@ -123,7 +123,7 @@ test('approveAll replaces matches and adds the rest, sharing new colours', () =>
     note({ id: 'p1', title: 'X', notes: 'new', review: true, srcId: 'a' }),
     note({ id: 'p2', title: 'N1', tags: ['T'], review: true, srcId: 'b', reviewTagColors: { t: { name: 'Teal', hex: '#008080' } } }),
     note({ id: 'p3', title: 'N2', tags: ['T'], review: true, srcId: 'c', reviewTagColors: { t: { name: 'Teal', hex: '#008080' } } })]);
-  const { newColours } = approveAll(d, 'Ariel');
+  const { newColours } = approveAll(d, 'Alex');
   assert.equal(pile(d).length, 0);
   assert.equal(d.items.length, 3);
   assert.equal(d.items.find(i => i.id === 'x').notes, 'new');

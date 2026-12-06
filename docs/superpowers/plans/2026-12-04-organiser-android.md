@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Turn the single-file organiser into an Android app (Capacitor) that saves automatically to app-private storage, built and signed by GitHub Actions, and sideloaded by Ariel.
+**Goal:** Turn the single-file organiser into an Android app (Capacitor) that saves automatically to app-private storage, built and signed by GitHub Actions, and sideloaded by the owner.
 
 **Architecture:** The existing HTML/CSS/JS moves into `www/` with the pure data logic in its own module, and the File System Access code is replaced by a small storage adapter: Capacitor Filesystem on Android, IndexedDB in a desktop browser (dev only). Saves are debounced, serialised, written safely (tmp, then rename), and flushed when the app goes to the background. GitHub Actions builds a release APK signed with one fixed keystore.
 
@@ -10,19 +10,19 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-04-organiser-android-design.md`
 
-**Source app:** `T:\TV Dropbox\Storage 3\Ariels Phone Sync\Organiser - Kung Fu Library\organiser.html` (copy only, never modify).
+**Source app:** the original single-file `organiser.html` (copy only, never modify).
 
 ## Global Constraints
 
 - Data format unchanged: `{app:'organiser', version:1, title, items[], colors[], tagColors{}}`, items `{id, title, notes, tags[], images[], created, updated}`. Existing `normalize()` rules define what is accepted.
 - UI and behaviour unchanged except where a task says otherwise. Pictures stay embedded as JPEG data URLs ≤150 KB.
-- Target phone: Redmi Note 14, Android 15, HyperOS 2. Edge-to-edge must be handled.
+- Target phone: Android 15. Edge-to-edge must be handled.
 - No prompt or manual step to save or to load the latest data. A one-time camera permission is fine.
 - App ID: `nz.ariel.organiser`, app name `Organiser`. Never change the app ID after the first install.
-- Never commit `*.json` data backups, `*.jks` / `*.keystore`, or passwords. Keystore lives only in GitHub secrets plus Ariel's own backup.
+- Never commit `*.json` data backups, `*.jks` / `*.keystore`, or passwords. Keystore lives only in GitHub secrets plus the owner's own backup.
 - Free tools only. No bundler, no framework.
 - No comments that explain what code does; only non-obvious why.
-- Ariel's steps (repo creation, keystore, secrets, push, install) are **his to run**: the plan gives him commands and expected output. Claude never pushes without his direction, and never types passwords.
+- The owner's steps (repo creation, keystore, secrets, push, install) are **theirs to run**: the plan gives them commands and expected output. Claude never pushes without their direction, and never types passwords.
 
 ## Review Focus
 
@@ -42,7 +42,7 @@
 **Interfaces:**
 - Produces: `www/index.html` loading `css/app.css` and `<script type="module" src="js/app.js">`. `npm test` runs `node --test tests/`.
 
-- [ ] **Step 1:** `git init` in `D:\Personal stuff 2\Claude Projects\organiser` (the folder already holds `docs/`).
+- [ ] **Step 1:** `git init` in the `organiser` folder (the folder already holds `docs/`).
 - [ ] **Step 2:** Copy the source app into `www/`: `<style>` body → `www/css/app.css`, `<script>` body → `www/js/app.js`, the rest → `www/index.html`. Change nothing else.
 - [ ] **Step 3:** `package.json` with `"name":"organiser"`, `"version":"1.0.0"`, `"private":true`, `"type":"module"`, `"scripts":{"test":"node --test tests/"}`. `.gitignore`: `node_modules/`, `*.jks`, `*.keystore`, `organiser-data*.json`, `organiser-backup*.json`, `android/app/build/`, `android/.gradle/`, `android/local.properties`.
 - [ ] **Step 4:** `.claude/launch.json` with a static server config: `npx http-server www -p 5173 -c-1`, port 5173.
@@ -149,7 +149,7 @@
 - Modify: `android/app/build.gradle`
 
 **Interfaces:**
-- Consumes: repo secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (created by Ariel in Task 7).
+- Consumes: repo secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (created by the owner in Task 7).
 - Produces: workflow artifact `organiser-apk`, and on tags `v*` a GitHub Release with `organiser-<version>.apk`.
 
 - [ ] **Step 1:** `build.gradle`: a `release` signing config read from env `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, applied to `buildTypes.release`. `versionCode` = env `VERSION_CODE` as int (default 1). `versionName` = env `VERSION_NAME` (default `"1.0.0"`).
@@ -170,7 +170,7 @@
 - [ ] **Step 3: Verify locally:** `npx cap sync android` is clean and the YAML is valid (`npx yaml-lint .github/workflows/android.yml` or an equivalent free check). The real run happens in Task 7.
 - [ ] **Step 4: Commit** `ci: signed Android release build`.
 
-### Task 7: Ariel's guide, first build, on-device check
+### Task 7: The owner's guide, first build, on-device check
 
 **Files:**
 - Create: `docs/android-guide.md`, `docs/current.md`
@@ -182,14 +182,14 @@
   4. Set the secrets with `gh secret set KEYSTORE_BASE64` (piping the base64 of the `.jks`, via a PowerShell one-liner), then `KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD`, each typed at the prompt.
   5. Watch the build on the Actions tab, then make a release: `git tag v1.0.0` and `git push origin v1.0.0`.
   6. Get the APK onto the phone: from the Releases page while signed in, or via the Dropbox phone-sync folder.
-  7. Install: allow unknown apps for the source app, get past the Play Protect and HyperOS security-scan warnings, and expect a one-time camera prompt on the first photo.
+  7. Install: allow unknown apps for the source app, get past the Play Protect and phone security-scan warnings, and expect a one-time camera prompt on the first photo.
   8. First open: Import existing data, then Replace.
   9. Updates: bump `version` in `package.json`, commit, tag, push, then install over the top.
   10. If the keystore is ever lost: what happens, and why to keep the backup.
 - [ ] **Step 2:** `docs/current.md`: state, how to run tests and the preview, next step (Windows/Electron round).
 - [ ] **Step 3: Commit** `docs: Android install and release guide`.
-- [ ] **Step 4: Hand over to Ariel** for guide steps 1 to 5 (keystore, repo, secrets, push, tag). Claude doesn't push. Expected: the Actions run is green and the release has `organiser-1.0.0.apk`.
-- [ ] **Step 5: On-device checklist** (Ariel runs, reports back):
+- [ ] **Step 4: Hand over to the owner** for guide steps 1 to 5 (keystore, repo, secrets, push, tag). Claude doesn't push. Expected: the Actions run is green and the release has `organiser-1.0.0.apk`.
+- [ ] **Step 5: On-device checklist** (the owner runs, reports back):
   - The app installs; header clear of the status bar; Add item button clear of the nav bar.
   - Import the real `organiser-data (3).json` from Dropbox (the picker doesn't grey it out) with Replace: 92 items, colours intact, 2 pictures visible in the lightbox.
   - Edit an item, then immediately swipe the app away from recents. Reopen: the edit is there.

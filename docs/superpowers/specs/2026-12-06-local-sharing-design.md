@@ -2,11 +2,11 @@
 
 Date: 2026-12-06
 Status: approved 2026-12-06
-Applies to: the shared `www/` code plus new native pieces on Android (`android/`) and the PC (`desktop/`). Release: v2.0.0, everything in one release as Ariel decided (one tag builds the APK and the Windows installer, as now).
+Applies to: the shared `www/` code plus new native pieces on Android (`android/`) and the PC (`desktop/`). Release: v2.0.0, everything in one release as the owner decided (one tag builds the APK and the Windows installer, as now).
 
 ## Why
 
-Ariel wants people who use the app to pass notes to each other **locally**, face to face: same room, same Wi-Fi, or Bluetooth, with no cloud account and no server. The ecosystem of notes may get broad (a club, a class), so whatever arrives must never silently change someone's library. Every received note is reviewed before it joins. A knowledge base with one thing defined several ways is a bad knowledge base, so titles become unique.
+The owner wants people who use the app to pass notes to each other **locally**, face to face: same room, same Wi-Fi, or Bluetooth, with no cloud account and no server. The ecosystem of notes may get broad (a club, a class), so whatever arrives must never silently change someone's library. Every received note is reviewed before it joins. A knowledge base with one thing defined several ways is a bad knowledge base, so titles become unique.
 
 Phone-to-phone Bluetooth is expected to be a common way to share.
 
@@ -36,7 +36,7 @@ Phone-to-phone Bluetooth is expected to be a common way to share.
 ## Approaches considered
 
 - **A. One shared core over the app's own connection code everywhere.** Phone to phone Bluetooth would use Bluetooth Low Energy (slow).
-- **B. Google Nearby Connections for phone to phone, with the app's own connection code for anything involving a PC.** *Chosen by Ariel.* Phone to phone becomes fast and reliable (Nearby uses Bluetooth and Wi-Fi together and picks the best). It needs Google Play services on both phones. Phones without them can still share with PCs over Wi-Fi, and can share with each other through the PC-style paths; see Transports.
+- **B. Google Nearby Connections for phone to phone, with the app's own connection code for anything involving a PC.** *Chosen by the owner.* Phone to phone becomes fast and reliable (Nearby uses Bluetooth and Wi-Fi together and picks the best). It needs Google Play services on both phones. Phones without them can still share with PCs over Wi-Fi, and can share with each other through the PC-style paths; see Transports.
 - **C. Like A, but classic Bluetooth between phones.** Rejected: it means two Bluetooth stacks, and Nearby already covers phone to phone better.
 
 ## Words used here
@@ -54,7 +54,7 @@ Phone-to-phone Bluetooth is expected to be a common way to share.
 - Pressing it:
   1. Checks the prerequisites in order. These are: a name is set (if not, it opens Settings with a note "Set your name to share"); the permissions for this Android version (see Permissions); whether Bluetooth and Wi-Fi are on. If a radio is off, it asks the user to turn it on: Android shows its own Bluetooth prompt, and for Wi-Fi it opens the Wi-Fi settings panel. At least one radio must be on to continue.
   2. Expands the header (a "small expansion of the top window") into a **share panel**, which shows:
-     - `You appear as Ariel K7Q` (the user's own name and code), so people can say their code out loud to check.
+     - `You appear as Alex K7Q` (the user's own name and code), so people can say their code out loud to check.
      - A **people list**: one row per person nearby, `Sam QX4`. Each row shows the available links with speed hints (Wi-Fi, Nearby, Bluetooth). The list updates live.
      - A **Stop sharing** button.
 - Tapping a person **nominates** them, and the row stays highlighted. Several people can be nominated. Tapping again un-nominates.
@@ -62,7 +62,7 @@ Phone-to-phone Bluetooth is expected to be a common way to share.
 - Share mode switches itself off when the user presses Stop sharing, or (phone) when the app goes to the background. Turning it off clears nominations.
   - *Builder's call:* on the PC, minimising doesn't end share mode; only Stop sharing or closing the app does.
   - The app's own prompts (permissions, Bluetooth on, the APK installer) don't count as going to the background.
-- **Transfers already running finish in the background** (Ariel, decision on review question 2). On Android this uses a foreground service with a notification such as "Organiser: sending to Sam QX4, 2 min left", and it stops once no transfer is running.
+- **Transfers already running finish in the background** (the owner, decision on review question 2). On Android this uses a foreground service with a notification such as "Organiser: sending to Sam QX4, 2 min left", and it stops once no transfer is running.
 - **Same person, several links:** a person reachable by more than one link appears **once** (matched by their device key). For each nominated person, the sender may pick the link. The default is the fastest available. The row shows an estimated time for the current send (see Sending).
 
 ### 2. Sending (only in share mode, and only with at least one person nominated)
@@ -152,7 +152,7 @@ Phone-to-phone Bluetooth is expected to be a common way to share.
   - **Android to Android**, when the newer phone can send its own APK: "Sam QX4 has a newer version (2.1.0). Get it now?" On yes, the APK is transferred and handed to Android's installer. The first time, Android asks the user to allow "Install unknown apps" for Organiser. Android rejects an update not signed with the same key.
   - **Any other pairing** (PC involved): "A newer version (2.1.0) is available", with a button that opens the GitHub Releases page (`https://github.com/ArielMRodgers/organiser/releases`).
   - The user may refuse. If the protocol versions are compatible, sharing continues. If not, those two can't share, and both see "Update needed to share with Sam QX4".
-- The first install for a new person is out of scope for the app. Ariel sends the APK or the installer by other means. Note: the repo is private for now, so the Releases link only works for collaborators until it goes public.
+- The first install for a new person is out of scope for the app. The owner sends the APK or the installer by other means. Note: the repo is private for now, so the Releases link only works for collaborators until it goes public.
 
 ### 8. Settings and other existing behaviour
 
@@ -235,7 +235,7 @@ The builder confirms this list against the Nearby Connections and Android docs a
   - the progress and time-estimate maths
 - **Protocol over a fake transport:** two in-memory peers run a full offer, accept and transfer, plus decline, a mid-transfer drop, and the update offer.
 - **Browser preview:** review list and review view, Import/Export dialog, export mode, share panel UI with a fake transport, accept prompt, progress bars.
-- **Devices** (Ariel): phone ↔ phone over Nearby needs a second Android phone; phone ↔ PC over Wi-Fi and over BLE; PC ↔ PC over Wi-Fi if a second PC is available; permission prompts on the phone; the APK update offer between two phones.
+- **Devices** (the owner): phone ↔ phone over Nearby needs a second Android phone; phone ↔ PC over Wi-Fi and over BLE; PC ↔ PC over Wi-Fi if a second PC is available; permission prompts on the phone; the APK update offer between two phones.
 
 ## Left to the builder
 

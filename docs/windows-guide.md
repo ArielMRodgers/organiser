@@ -13,7 +13,7 @@ The version number is in the root `package.json` (`"version": "1.1.0"`). Both th
 **1a. Bring the work onto `main`** (only needed when the work was done on a separate branch, such as `feature/windows-app`):
 
 ```powershell
-cd "D:\Personal stuff 2\Claude Projects\organiser"
+cd "<your organiser folder>"
 git merge feature/windows-app
 ```
 
@@ -107,7 +107,7 @@ Three short pages show how to add, organise and share notes (**Prev**, **Next**,
 Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.
 
 1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
-2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
+2. A panel opens showing **You appear as Alex QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
 3. Everyone nearby with Share on appears in the list. You don't need to pick anyone to receive: anyone can offer you notes, and you choose. Tap a person only to send to them. You can pick several.
 4. Send:
    - **One note:** the arrow next to its pencil.
@@ -151,7 +151,7 @@ Received notes never go straight into your library. They wait in **☰ → Notes
 ## 6. Running it from the code (optional, for development)
 
 ```powershell
-cd "D:\Personal stuff 2\Claude Projects\organiser\desktop"
+cd "<your organiser folder>\desktop"
 npm install
 npm start
 ```

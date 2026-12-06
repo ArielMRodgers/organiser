@@ -5,24 +5,24 @@ Status: approved 2026-12-04
 
 ## Intent
 
-v1.0.0 of the Organiser runs on Ariel's phone (Capacitor 9, plain ES modules in `www/`, auto-save to `library.json`). Ariel wants a Windows app as **a second, full way to use and edit the same library**. It's the first step toward the real goal: syncing between phone and PC, and later sharing the library with a few people (probably via a JSON file on Google Drive or similar). Sync needs a second device, so the desktop app comes first.
+v1.0.0 of the Organiser runs on the owner's phone (Capacitor 9, plain ES modules in `www/`, auto-save to `library.json`). The owner wants a Windows app as **a second, full way to use and edit the same library**. It's the first step toward the real goal: syncing between phone and PC, and later sharing the library with a few people (probably via a JSON file on Google Drive or similar). Sync needs a second device, so the desktop app comes first.
 
 The desktop app must behave like the phone: every change saves automatically, it opens with the latest data, and there are no save prompts. Export and import move the same JSON backups between phone and PC.
 
-Ariel is learning app development and git. GitHub steps (tags, releases, finding and installing the `.exe`) are explained plainly as part of the work.
+The owner is learning app development and git. GitHub steps (tags, releases, finding and installing the `.exe`) are explained plainly as part of the work.
 
 ## Goals
 
 - A Windows installer `.exe`, built by GitHub Actions on `v*` tags and attached to the same GitHub Release as the APK.
 - It installs and runs on Windows 11, auto-saves, and imports/exports the same JSON backups as the phone.
 - The same `www/` code as Android. The desktop is a third branch in `initPlatform()` (`www/js/platform.js`) implementing the existing FS interface (`list/read/write/rename/remove`) used by `createFileStore()` in `www/js/storage.js`, so the tmp/bak safe-write and fallback loading are reused unchanged.
-- The data lives in a folder Ariel can see and choose: default `Documents\Organiser`, changeable from the app menu. Placing it in a Google Drive or Dropbox folder gives a cloud copy from day one.
+- The data lives in a folder the owner can see and choose: default `Documents\Organiser`, changeable from the app menu. Placing it in a Google Drive or Dropbox folder gives a cloud copy from day one.
 - Bump the deprecated GitHub Actions (checkout, setup-node, setup-java, upload-artifact v4) to their current major versions.
 
 ## Non-goals (this round)
 
 - Sync between devices and sharing with others. That's the next round, with its own design. It will probably need deletion tracking in the data format; that is deliberately not added now.
-- Auto-update of the desktop app. Ariel installs a new `.exe` from the Release by hand; it installs over the top.
+- Auto-update of the desktop app. The owner installs a new `.exe` from the Release by hand; it installs over the top.
 - Code signing of the installer (it costs money).
 - Mac or Linux builds.
 - UI redesign.
@@ -40,15 +40,15 @@ Ariel is learning app development and git. GitHub steps (tags, releases, finding
 - Zero spend, free tools only. No local Windows build tooling beyond Node 24, git and gh. The `.exe` is built in GitHub Actions on a Windows runner (local builds are allowed for testing but not required).
 - The repo is private; Releases need a GitHub login to download (already the case for the APK).
 - The installer is unsigned: Windows SmartScreen shows "Windows protected your PC". The install guide covers **More info → Run anyway**.
-- **Documents may be inside OneDrive** on Ariel's PC, and the folder may later be inside Google Drive or Dropbox. Sync clients can briefly lock files, so a `rename` can fail with `EBUSY`/`EPERM`. The desktop file operations must retry briefly before giving up.
-- **Interim rule until sync exists** (agreed with Ariel): edit on one device at a time, and move data between devices with Import → **Replace**, not Merge, because Merge doesn't track deletions (deleted notes would come back). The guide states this.
+- **Documents may be inside OneDrive** on the owner's PC, and the folder may later be inside Google Drive or Dropbox. Sync clients can briefly lock files, so a `rename` can fail with `EBUSY`/`EPERM`. The desktop file operations must retry briefly before giving up.
+- **Interim rule until sync exists** (agreed with the owner): edit on one device at a time, and move data between devices with Import → **Replace**, not Merge, because Merge doesn't track deletions (deleted notes would come back). The guide states this.
 - Electron's renderer does not support `window.prompt()` (it is used twice in `app.js`: rename tag, rename organiser). `alert()` and `confirm()` do work.
 
 ## Approaches considered
 
 How Electron sits in the repo (Electron itself was decided earlier: same web code, Tauri was rejected in the Android design):
 
-1. **`desktop/` folder with its own `package.json`** (chosen by Ariel). Electron and electron-builder live there; `www/` is copied in at build time. The ~100 MB Electron download stays out of the Android build. Cost: two `npm install`s (root and `desktop/`).
+1. **`desktop/` folder with its own `package.json`** (chosen by the owner). Electron and electron-builder live there; `www/` is copied in at build time. The ~100 MB Electron download stays out of the Android build. Cost: two `npm install`s (root and `desktop/`).
 2. **Everything in the root `package.json`**. One install, but every Android CI run downloads Electron unless told to skip, and the packager would try to bundle Capacitor packages into the `.exe` without careful excludes. Rejected as fragile.
 3. **Electron Forge** (official tooling). Its default Windows installer (Squirrel) installs silently with no wizard and has uninstall quirks. electron-builder's NSIS installer gives a normal setup wizard and Start menu entry. Rejected.
 
@@ -89,7 +89,7 @@ How Electron sits in the repo (Electron itself was decided earlier: same web cod
 - Changing the folder:
   - If the chosen folder already has library files, the app switches to that library (flush the current one first, then reload the page).
   - If it doesn't, the app first flushes, copies the current library files into it, then switches. The old folder is left untouched as a spare copy.
-- If the saved folder is missing at startup (e.g. a removed drive or an unsynced cloud folder), the app does **not** silently fall back to a new empty library in Documents. It tells Ariel and offers to choose a folder. Exact UI is the builder's call; the rule is "never start an empty library over a missing one without asking".
+- If the saved folder is missing at startup (e.g. a removed drive or an unsynced cloud folder), the app does **not** silently fall back to a new empty library in Documents. It tells the owner and offers to choose a folder. Exact UI is the builder's call; the rule is "never start an empty library over a missing one without asking".
 
 ### Writes on Windows
 
@@ -135,7 +135,7 @@ The "Take photo" input uses `capture`, which desktops ignore (it just opens a fi
   7. Install the same or a newer `.exe` over the top: data kept. Uninstall: the data folder is still there.
 - Android regression after the `www/` changes (prompt dialog, platform branch): install the next APK over the top, rename a tag, check data kept.
 
-### Guidance for Ariel (part of the deliverable)
+### Guidance for the owner (part of the deliverable)
 
 `docs/windows-guide.md`, plain steps with expected results: running the desktop app locally (optional), cutting a release with a tag, downloading the `.exe` from the Release, SmartScreen, installing and updating, where the data lives and how to change it, moving data between phone and PC with export + Import → Replace (and why not Merge yet), and what to back up.
 

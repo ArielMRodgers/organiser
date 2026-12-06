@@ -11,19 +11,19 @@ test('loadSettings defaults when missing or damaged', () => {
 
 test('saveSettings round-trips the name', () => {
   const s = fakeStore();
-  saveSettings({ name: 'Ariel' }, s);
-  assert.deepEqual(loadSettings(s), { name: 'Ariel', backfilled: false });
+  saveSettings({ name: 'Alex' }, s);
+  assert.deepEqual(loadSettings(s), { name: 'Alex', backfilled: false });
 });
 
 test('saveName backfills only the first time a name is saved', async () => {
   const { saveName } = await import('../www/js/settings.js');
   const s = fakeStore();
   const data = { items: [{ id: '1', updated: 1 }] };
-  assert.equal(saveName(data, 'Ariel', s), 1);
+  assert.equal(saveName(data, 'Alex', s), 1);
   data.items.push({ id: '2', updated: 2 });
-  assert.equal(saveName(data, 'Ariel', s), 0);
+  assert.equal(saveName(data, 'Alex', s), 0);
   assert.equal('editedBy' in data.items[1], false);
-  assert.equal(loadSettings(s).name, 'Ariel');
+  assert.equal(loadSettings(s).name, 'Alex');
 });
 
 test('saveName with an empty name does not use up the backfill', async () => {
@@ -31,12 +31,12 @@ test('saveName with an empty name does not use up the backfill', async () => {
   const s = fakeStore();
   const data = { items: [{ id: '1', updated: 1 }] };
   assert.equal(saveName(data, '', s), 0);
-  assert.equal(saveName(data, 'Ariel', s), 1);
+  assert.equal(saveName(data, 'Alex', s), 1);
 });
 
 test('saveName backfill skips review notes', async () => {
   const { saveName } = await import('../www/js/settings.js');
   const data = { items: [{ id: '1', updated: 1 }, { id: '2', updated: 1, review: true }] };
-  assert.equal(saveName(data, 'Ariel', fakeStore()), 1);
+  assert.equal(saveName(data, 'Alex', fakeStore()), 1);
   assert.equal('editedBy' in data.items[1], false);
 });

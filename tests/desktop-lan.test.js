@@ -29,7 +29,7 @@ test('mDNS packets round-trip, including compressed names', () => {
 });
 
 test('two LAN instances find each other, connect and move 5 MB intact', async () => {
-  const a = createLan({advert:advert('aaaa1111', 'Ariel')});
+  const a = createLan({advert:advert('aaaa1111', 'Alex')});
   const b = createLan({advert:advert('bbbb2222', 'Sam')});
   try {
     const foundByA = waitFor(a, 'found', p => p.advert.fp === 'bbbb2222');
@@ -63,7 +63,7 @@ test('two LAN instances find each other, connect and move 5 MB intact', async ()
 });
 
 test('a frame announcing more than the cap closes the connection', async () => {
-  const a = createLan({advert:advert('cccc3333', 'Ariel')});
+  const a = createLan({advert:advert('cccc3333', 'Alex')});
   const b = createLan({advert:advert('dddd4444', 'Sam')});
   try {
     const foundByA = waitFor(a, 'found', p => p.advert.fp === 'dddd4444');
@@ -79,13 +79,13 @@ test('a frame announcing more than the cap closes the connection', async () => {
 });
 
 test('a hidden instance finds others and connects to them, but is never found', async () => {
-  const a = createLan({advert:{...advert('eeee5555', 'Ariel'), hidden:true}});
+  const a = createLan({advert:{...advert('eeee5555', 'Alex'), hidden:true}});
   const b = createLan({advert:advert('ffff6666', 'Sam')});
   const seenByB = [];
   b.on('found', p => seenByB.push(p.advert.fp));
   try {
     const foundByA = waitFor(a, 'found', p => p.advert.fp === 'ffff6666');
-    await a.start({...advert('eeee5555', 'Ariel'), hidden:true}); await b.start();
+    await a.start({...advert('eeee5555', 'Alex'), hidden:true}); await b.start();
     const found = await foundByA;
     const incoming = waitFor(b, 'incoming');
     const connId = await a.connect(found.peerId);

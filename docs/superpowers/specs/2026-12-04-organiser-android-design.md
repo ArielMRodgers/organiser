@@ -5,15 +5,15 @@ Status: ready for approval
 
 ## Intent
 
-Ariel keeps his Kung Fu syllabus notes in a tag-based organiser (`organiser.html` + `organiser-data.json`) and views them by belt or by technique type. Saving is painful today: Export, find the download, paste it over the old JSON, reopen. In Brave, the browser file-access route is limited or needs permission prompts.
+The owner keeps their Kung Fu syllabus notes in a tag-based organiser (`organiser.html` + `organiser-data.json`) and views them by belt or by technique type. Saving is painful today: Export, find the download, paste it over the old JSON, reopen. In Brave, the browser file-access route is limited or needs permission prompts.
 
-The goal is a dedicated Android app that Ariel installs himself, with no app store, where **every change saves automatically, the app opens with the latest data, and there are no permission prompts**. Export and import remain, but only for backups and for moving data between devices.
+The goal is a dedicated Android app that the owner installs themselves, with no app store, where **every change saves automatically, the app opens with the latest data, and there are no permission prompts**. Export and import remain, but only for backups and for moving data between devices.
 
-Ariel is learning app development and git. The GitHub steps (repo, Actions, finding the APK, sideloading) must be explained plainly as part of the work.
+The owner is learning app development and git. The GitHub steps (repo, Actions, finding the APK, sideloading) must be explained plainly as part of the work.
 
 ## Goals
 
-- An Android APK that Ariel sideloads, built by GitHub Actions.
+- An Android APK that the owner sideloads, built by GitHub Actions.
 - The existing UI and features, unchanged in behaviour: tags, colour groups, colour picker (palette, RGB, hex), picture gallery and lightbox, search, sort, "Save and add another", import with merge or replace, editable title.
 - Automatic saves to app-private storage on every change, with no prompts.
 - Export through the Android share sheet (Drive, email and so on).
@@ -25,7 +25,7 @@ Ariel is learning app development and git. The GitHub steps (repo, Actions, find
 - Windows/desktop app. That's the next round (Electron, same web code). Nothing here should block it.
 - Multiple libraries (Kung Fu, recipes...). Wanted eventually, not now. Storage goes through one adapter and one file so a second library is an additive change later. No switcher UI.
 - Syncing between phone and PC.
-- Moving pictures out of the JSON. Ariel expects few pictures, so they stay embedded as base64 data URLs (see Constraints).
+- Moving pictures out of the JSON. The owner expects few pictures, so they stay embedded as base64 data URLs (see Constraints).
 - UI redesign.
 
 ## Anti-goals (failure even if it "works")
@@ -38,10 +38,10 @@ Ariel is learning app development and git. The GitHub steps (repo, Actions, find
 
 - **Data format stays the same**: `{app:'organiser', version:1, title, items[], colors[], tagColors{}}`, items `{id, title, notes, tags[], images[], created, updated}`. The existing `normalize()` / `parse()` define what's accepted. Current data: 92 items, 6 colours, 2 pictures, ~295 KB.
 - Pictures are embedded as JPEG data URLs, shrunk to ≤150 KB each (existing `shrink()`). The whole file is rewritten on each save. That's fine at a few dozen pictures but slows down in the hundreds. Accepted for now.
-- **Target phone: Redmi Note 14, Android 15, Xiaomi HyperOS 2.** Android 15 enforces edge-to-edge, so status/nav-bar insets must be handled (not optional). HyperOS adds its own install-time security scan for sideloaded APKs; the install guide must cover it. No need to support old Android versions beyond the Capacitor default minimum.
-- No local Java or Android SDK on Ariel's PC. All Android builds run in GitHub Actions. Node 24, git and gh are installed locally.
+- **Target phone: Android 15.** Android 15 enforces edge-to-edge, so status/nav-bar insets must be handled (not optional). Some phones add their own install-time security scan for sideloaded APKs; the install guide must cover it. No need to support old Android versions beyond the Capacitor default minimum.
+- No local Java or Android SDK on the owner's PC. All Android builds run in GitHub Actions. Node 24, git and gh are installed locally.
 - Zero spend: free tools only. A private GitHub repo is fine within the free Actions minutes.
-- **Signing**: GitHub runners generate a fresh debug key on each run, and Android refuses to update an app signed with a different key, so updating would mean uninstalling and wiping the data. The APK must therefore be signed with **one fixed keystore**, stored as GitHub repo secrets, with a copy kept safe by Ariel. Losing the keystore means future versions can't update over the installed app.
+- **Signing**: GitHub runners generate a fresh debug key on each run, and Android refuses to update an app signed with a different key, so updating would mean uninstalling and wiping the data. The APK must therefore be signed with **one fixed keystore**, stored as GitHub repo secrets, with a copy kept safe by the owner. Losing the keystore means future versions can't update over the installed app.
 - The Android application ID can't change after the first install without losing data. Choose it once.
 - Personal data (`organiser-data.json`, the keystore) never gets committed to the repo.
 
@@ -51,13 +51,13 @@ Ariel is learning app development and git. The GitHub steps (repo, Actions, find
 2. **Installable web app (PWA)**. No APK and no build, but its storage belongs to the browser (Brave) and can be cleared. That defeats the main goal. Rejected.
 3. **Tauri (mobile + desktop)**. Smaller binaries and one tool for both platforms, but it needs a Rust toolchain and its mobile support is less mature. More build fragility for no gain at this size. Rejected.
 
-Storage format: **keep JSON** (decided with Ariel). SQLite was considered and rejected: it isn't needed at this scale and makes backups opaque. Pictures as separate files plus a zip export were considered and deferred, since few pictures are expected.
+Storage format: **keep JSON** (decided with the owner). SQLite was considered and rejected: it isn't needed at this scale and makes backups opaque. Pictures as separate files plus a zip export were considered and deferred, since few pictures are expected.
 
 ## Design
 
 ### Project layout
 
-New folder `D:\Personal stuff 2\Claude Projects\organiser`, a new private GitHub repo created by Ariel with guidance.
+A new `organiser` folder, a new private GitHub repo created by the owner with guidance.
 
 - `www/`: the web app (Capacitor `webDir`). `organiser.html` becomes `index.html`, with the script split so the pure data logic (`normalize`, `parse`, merge) lives in its own module that tests can import without a DOM.
 - `www/storage.js`: the storage adapter (below).
@@ -88,8 +88,8 @@ Removed: the File System Access API code (Open data file, New data file, Reconne
 
 - **Export** on Android: write `organiser-backup-YYYY-MM-DD.json` to the cache directory, then open the share sheet via `@capacitor/share`. In the browser it stays as a download.
 - **Import**: unchanged flow (pick file, then a Merge / Replace / Cancel dialog), using the existing file input, which works in Capacitor's WebView.
-- Until the desktop app exists, **the phone is the only place Ariel edits**. Merge stays as it is (it doesn't track deletions; that only matters once two devices edit, which is the later sync round).
-- Replace stays as it is today. Ariel doesn't plan to use it, so there's no special undo for it; the rolling `library.bak.json` is the only safety copy.
+- Until the desktop app exists, **the phone is the only place the owner edits**. Merge stays as it is (it doesn't track deletions; that only matters once two devices edit, which is the later sync round).
+- Replace stays as it is today. The owner doesn't plan to use it, so there's no special undo for it; the rolling `library.bak.json` is the only safety copy.
 
 ### First run
 
@@ -105,13 +105,13 @@ If no saved data exists, the empty state shows a welcome with an **Import existi
 
 ### Build and release
 
-- GitHub Actions workflow: checkout, Node, JDK, `npm ci`, `npx cap sync android`, Gradle release build **signed with the fixed keystore from repo secrets**, then upload the APK as a workflow artifact. On a version tag, also attach it to a GitHub Release, which gives Ariel a stable download page.
+- GitHub Actions workflow: checkout, Node, JDK, `npm ci`, `npx cap sync android`, Gradle release build **signed with the fixed keystore from repo secrets**, then upload the APK as a workflow artifact. On a version tag, also attach it to a GitHub Release, which gives the owner a stable download page.
 - `versionCode` increases automatically on every build (for example from the run number), so each APK installs over the previous one.
-- Creating the keystore needs `keytool` (part of a JDK), which isn't installed locally. Either install a free JDK (Temurin) once, or generate the keystore in a one-off workflow. Builder's call. Either way Ariel must end up holding a backup copy and the passwords.
+- Creating the keystore needs `keytool` (part of a JDK), which isn't installed locally. Either install a free JDK (Temurin) once, or generate the keystore in a one-off workflow. Builder's call. Either way the owner must end up holding a backup copy and the passwords.
 
 ### Getting the APK onto the phone
 
-The repo is private, so downloads need a GitHub login. Two supported routes, both documented for Ariel:
+The repo is private, so downloads need a GitHub login. Two supported routes, both documented for the owner:
 - **Releases page** in the phone's browser while signed in to GitHub (primary).
 - **Download on the PC**, drop the APK into his Dropbox phone-sync folder, and open it from the Dropbox app on the phone.
 
@@ -123,7 +123,7 @@ Actions run artifacts (zipped, they expire) are for testing only.
 - Manual in the desktop browser (browser fallback adapter): full UI regression of the existing features.
 - Manual on the phone: install, import the real data file, edit, kill the app, reopen (data present), export via the share sheet, install a newer build over the top (data kept).
 
-### Guidance for Ariel (part of the deliverable)
+### Guidance for the owner (part of the deliverable)
 
 Plain steps, with expected results, for: creating the GitHub repo and pushing; adding the keystore secrets; where the built APK appears (Actions run artifacts and Releases); allowing "install unknown apps" for his browser or file manager and sideloading; installing an update over the top.
 

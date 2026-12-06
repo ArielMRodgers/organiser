@@ -6,8 +6,8 @@
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
 
 ## State
-- **v1.0.0 released and installed** on the Redmi Note 14 (Android 15, HyperOS 2). The on-device checklist passed (2026-12-04): insets, import of 92 items, save-on-swipe-away, camera, gallery, back button, share export.
-- Auto-save to app-private storage (`library.json`, plus tmp/bak copies). The APK is signed with Ariel's own keystore (he holds the backup; the secrets are in the repo).
+- **v1.0.0 released and installed** on the test phone (Android 15). The on-device checklist passed (2026-12-04): insets, import of 92 items, save-on-swipe-away, camera, gallery, back button, share export.
+- Auto-save to app-private storage (`library.json`, plus tmp/bak copies). The APK is signed with the owner's own keystore (they hold the backup; the secrets are in the repo).
 - Repo: github.com/ArielMRodgers/organiser (private). GitHub Actions builds the APK on every push and on `v*` tags; on `v*` tags (or a manual run) it also builds the Windows installer. Both files go into one Release.
 - **Windows app (merged into main 2026-12-05; first release will be v1.2.0):** `desktop/` (own `package.json`; copies `www/` in at build time). Library in `Documents\Organiser` by default, changeable from File → Change data folder…; same tmp/bak safe write, with retries when a sync client locks a file. Export is a Save dialog. Verified locally (auto-save, save on close, import, text dialog, missing-folder prompt, packaged build). Not yet checked by hand: the Export Save dialog, Change data folder, the close-failure dialog.
 - **v1.2.0 released 2026-12-06** (APK + Windows installer, not yet checked on the devices): tags as a thin row under the title, a pencil edit button, readable note text, a "Last edited by <name> · dd/mm/yyyy" line, a ☰ menu with Settings → Your name (a device setting in localStorage; the first save fills the name into notes without one, leaving dates alone), and a full-screen Read view (paragraph stepping, pictures, keeps the screen awake through `@capacitor-community/keep-awake` on Android and `navigator.wakeLock` elsewhere). Items gain an optional `editedBy` field.
@@ -25,7 +25,7 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
   - Filter with 2+ words ranks results (`www/js/search.js`): phrase in title, phrase anywhere, all words, then "Other matches" (some words, more first). The chosen sort applies within each group.
   - Built-in White is now Off-white `#f2efe8`; saved pure-white built-ins migrate.
   - Manage tags: tap a colour to change it (name, shade) or move it earlier/later; order sets tag order.
-  - Checked: tests 130/130, browser preview at phone size, Android build + lintVitalRelease, the packed Windows app starts. Not checked on the phone: the black strip height and light nav icons on HyperOS.
+  - Checked: tests 130/130, browser preview at phone size, Android build + lintVitalRelease, the packed Windows app starts. Not checked on the phone: the black strip height and light nav icons.
 
 - **v2.1.0 released 2026-12-06.**
 - **v2.2.0 (committed on main, not pushed or tagged):**
@@ -55,7 +55,7 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - [ ] Phone ↔ phone over Nearby (needs a second phone with the app): find each other, send one note, tags, everything; accept and decline.
 - [ ] Phone ↔ PC over Wi-Fi (same network): both directions, into the review pile.
 - [ ] Phone ↔ PC over Bluetooth (PC with Bluetooth on; Wi-Fi off on one side to force it).
-- [ ] Permission prompts on Android 15 (Redmi): Nearby devices, notifications; refuse one and check the panel names the missing link.
+- [ ] Permission prompts on Android 15: Nearby devices, notifications; refuse one and check the panel names the missing link.
 - [ ] Background transfer: send everything, switch apps; the notification shows time left and the transfer finishes.
 - [ ] Update offer: an older APK on one phone is offered the newer one, installs from the received file.
 - [ ] Windows Firewall prompt on first Share; allow Private networks.
@@ -83,10 +83,10 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
-0. Ariel: push main and tag `v2.2.0`. Then the v2.2.0, v2.1.0 and v2.0.0 checklists above.
+0. The owner: push main and tag `v2.2.0`. Then the v2.2.0, v2.1.0 and v2.0.0 checklists above.
 1. Next round: multiple libraries (start new library from the menu, swipe/arrows on the title to cycle, send a review note to another library). Needs its own plan; v3.0.0.
-1. Ariel: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
-   - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name = Ariel fills all 92 notes.
+1. The owner: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
+   - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name fills all 92 notes.
    - v1.3.0 Colours: with a dark custom background, check the phone's status bar icons are still visible (they follow the system theme, not the app colours).
    - v1.3.0: the red border sits inside the phone's screen edges (safe area); the + button clears the gesture bar.
    - Windows: Read and the menu work; the screen stays awake in Read (not verifiable in the preview pane); plus the Windows checklist (Export Save dialog, Change data folder, close-failure dialog).

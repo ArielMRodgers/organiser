@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A Windows installer for the Organiser, built from the same `www/` code with Electron, that auto-saves to a folder Ariel chooses and swaps JSON backups with the phone.
+**Goal:** A Windows installer for the Organiser, built from the same `www/` code with Electron, that auto-saves to a folder the owner chooses and swaps JSON backups with the phone.
 
 **Architecture:** A self-contained `desktop/` package (Electron + electron-builder) copies `www/` in at build time and serves it over an `app://` protocol. A sandboxed preload exposes a narrow bridge, and `initPlatform()` gains a desktop branch that feeds the bridge's five file operations into the existing `createFileStore()`. GitHub Actions builds the NSIS installer on a Windows runner for `v*` tags, and each platform job uploads its own file to the same Release.
 
@@ -20,7 +20,7 @@
 - Windows app: `appId` `nz.ariel.organiser`, product name `Organiser`, installer `Organiser-Setup-<version>.exe`, per-user NSIS wizard, Start menu and desktop shortcuts, no publishing from electron-builder.
 - Version comes from the root `package.json` (APK and `.exe` share it).
 - Free tools only. No bundler. No comments explaining what code does; only non-obvious why.
-- Ariel runs every push and tag himself. Claude never pushes.
+- The owner runs every push and tag themselves. Claude never pushes.
 
 ## Review Focus
 
@@ -208,9 +208,9 @@ gh release upload "$GITHUB_REF_NAME" $FILES --clobber
 
 ---
 
-### Task 7: Release and on-PC check (Ariel runs, Claude guides)
+### Task 7: Release and on-PC check (the owner runs, Claude guides)
 
-- [ ] **Step 1:** Ariel pushes `main`. Expected: the Android job is green, and the Windows job does not run.
-- [ ] **Step 2:** Ariel tags and pushes `v1.1.0`. Expected: both jobs are green, and the Release `v1.1.0` holds `organiser-1.1.0.apk` and `Organiser-Setup-1.1.0.exe`.
-- [ ] **Step 3:** On Windows 11, Ariel works through the spec's manual list (Testing, items 1–7), using a fresh export from the phone.
-- [ ] **Step 4:** On the phone, Ariel installs the 1.1.0 APK over the top: the data is kept, and renaming a tag uses the new dialog.
+- [ ] **Step 1:** The owner pushes `main`. Expected: the Android job is green, and the Windows job does not run.
+- [ ] **Step 2:** The owner tags and pushes `v1.1.0`. Expected: both jobs are green, and the Release `v1.1.0` holds `organiser-1.1.0.apk` and `Organiser-Setup-1.1.0.exe`.
+- [ ] **Step 3:** On Windows 11, the owner works through the spec's manual list (Testing, items 1–7), using a fresh export from the phone.
+- [ ] **Step 4:** On the phone, the owner installs the 1.1.0 APK over the top: the data is kept, and renaming a tag uses the new dialog.

@@ -1,6 +1,6 @@
 # Getting Organiser onto your phone
 
-This takes you from the code on your PC to the app on your Redmi Note 14. Do steps 1–5 once; after that, updates are just step 9.
+This takes you from the code on your PC to the app on your phone. Do steps 1–5 once; after that, updates are just step 9.
 
 Run every command in **PowerShell**. Each step says what you should see.
 
@@ -43,7 +43,7 @@ Expected: `[Storing organiser-release.jks]`.
 ## 3. Put the code on GitHub (once)
 
 ```powershell
-cd "D:\Personal stuff 2\Claude Projects\organiser"
+cd "<your organiser folder>"
 gh auth status
 ```
 
@@ -103,12 +103,12 @@ Expected: a second build runs. When it's green, your repo's **Releases** page sh
 Pick one:
 
 - **From GitHub:** on the phone, open github.com in your browser and sign in (the repo is private). Open your `organiser` repo, then **Releases**, and tap **Android installer**.
-- **Through Dropbox:** on the PC, run `gh release download v1.0.0 --dir "T:\TV Dropbox\Storage 3\Ariels Phone Sync"`. When Dropbox has synced, open the APK from the Dropbox app on the phone.
+- **Through Dropbox:** on the PC, run `gh release download v1.0.0 --dir "<your Dropbox folder>"`. When Dropbox has synced, open the APK from the Dropbox app on the phone.
 
 ## 7. Install it
 
 1. Tap the APK. Android says the browser or Dropbox isn't allowed to install apps. Tap **Settings**, turn on **Allow from this source**, then go back. You only do this once per app.
-2. HyperOS may run a **security scan** and show a warning. Google Play Protect may say the app is from an unknown developer. Tap **More details** and **Install anyway** (or the HyperOS equivalent). These warnings appear because the app isn't from the Play Store, not because anything's wrong with it.
+2. Some phones run a **security scan** and show a warning. Google Play Protect may say the app is from an unknown developer. Tap **More details** and **Install anyway** (or your phone's equivalent). These warnings appear because the app isn't from the Play Store, not because anything's wrong with it.
 3. **Organiser** appears in your app drawer with a teal icon.
 
 ## 8. First open
@@ -144,7 +144,7 @@ Three short pages show how to add, organise and share notes (**Prev**, **Next**,
 Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or PC to PC. Nothing goes through the internet, and everything is encrypted.
 
 1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
-2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
+2. A panel opens showing **You appear as Alex QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
 3. Everyone nearby with Share on appears in the list. You don't need to pick anyone to receive: anyone can offer you notes, and you choose. Tap a person only to send to them. You can pick several.
 4. Send:
    - **One note:** the arrow next to its pencil.
