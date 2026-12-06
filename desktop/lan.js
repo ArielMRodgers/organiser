@@ -145,7 +145,9 @@ export function createLan({advert, port = 0}){
     let pkt;
     try { pkt = decodePacket(buf); } catch { return; }
     if (!pkt.response){
-      if (pkt.questions.some(q => lower(q.name) === SERVICE && (q.type === 'PTR' || q.type === 'ANY'))) announce();
+      // Android resolves by asking for the instance's SRV and TXT (and the host's address) directly, not just the PTR.
+      const ours = new Set([SERVICE, lower(instance), lower(host)]);
+      if (pkt.questions.some(q => ours.has(lower(q.name)))) announce();
       return;
     }
     for (const ptr of pkt.answers.filter(r => r.type === 'PTR' && lower(r.name) === SERVICE)){
