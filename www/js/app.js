@@ -4,9 +4,15 @@ import {loadSettings, saveName} from './settings.js';
 import {createSaver} from './storage.js';
 import {titleError, findDuplicateTitles, liveItems} from './titles.js';
 import {importInto, importForReview, selectionBackup, taggedItems} from './transfer.js';
+import {matchFor, planApproveAll, approve, approveAll, renamePileTag} from './review.js';
 import {initPlatform} from './platform.js';
 import {THEME_PALETTE, themeVars, contrast as contrastRatio, loadTheme, saveTheme} from './theme.js';
 const $ = s => document.querySelector(s);
+// The back button closes the dialog opened last, whatever its place in the page.
+for (const fn of ['show', 'showModal']){
+  const orig = HTMLDialogElement.prototype[fn];
+  HTMLDialogElement.prototype[fn] = function(){ this.dataset.openedAt = performance.now(); return orig.call(this); };
+}
 applyTheme(loadTheme());
 const platform = await initPlatform();
 
@@ -228,6 +234,7 @@ function render(){
   const live = liveItems(data);
   $('#count').textContent = query || sel.size ? items.length + ' of ' + live.length + (live.length === 1 ? ' item' : ' items') : '';
   renderModeBits();
+  renderReviewCount();
   for (const id of [...galCache.keys()]) if (!data.items.some(i => i.id === id)) galCache.delete(id);
   const list = $('#list'); list.replaceChildren();
   if (!live.length){
@@ -260,8 +267,10 @@ function pencil(){
   return svg;
 }
 let rd = {it:null, i:0, paras:[]};
-function openRead(it){
+function openRead(it, reviewing){
   rd = {it, i:0, paras:splitParagraphs(it.notes)};
+  $('#readNav').hidden = !!reviewing;
+  $('#reviewBar').hidden = $('#reviewInfo').hidden = !reviewing;
   $('#readTitle').textContent = it.title;
   $('#readPics').replaceChildren(...it.images.map((src, i) =>
     h('button', {class:'thumb', type:'button', 'aria-label':'Open picture ' + (i + 1), onclick:() => openLightbox(it.id, i)}, h('img', {src, alt:it.title + ', picture ' + (i + 1)}))));
@@ -269,9 +278,9 @@ function openRead(it){
   $('#readText').replaceChildren(...(rd.paras.length
     ? rd.paras.map((p, i) => h('p', {onclick:() => readGo(i)}, p))
     : [h('p', {class:'hint'}, 'No text in this note.')]));
-  $('#readDlg').showModal();
+  if (!$('#readDlg').open) $('#readDlg').showModal();
   readGo(0, true);
-  platform.keepAwake(true);
+  if (reviewing) renderReviewBar(it); else platform.keepAwake(true);
 }
 function readGo(i, instant){
   const n = rd.paras.length;
@@ -443,7 +452,9 @@ function saveEdit(again){
   if (editing.busy){ $('#picMsg').textContent = 'Still shrinking pictures. Save again in a moment.'; return; }
   addTagsFromInput();
   if (!$('#editForm').reportValidity()) return;
-  const clash = titleError(data.items, $('#fTitle').value, editing.id || null);
+  const own = editing.id && data.items.find(i => i.id === editing.id);
+  // A note under review may share a title on purpose; that is settled when it is approved.
+  const clash = own && own.review ? null : titleError(data.items, $('#fTitle').value, editing.id || null);
   $('#titleErr').textContent = clash || '';
   $('#titleErr').hidden = !clash;
   if (clash){ $('#fTitle').focus(); return; }
@@ -638,6 +649,108 @@ function showDuplicates(){
     h('button', {class:'btn small', type:'button', onclick:() => { box.hidden = true; }}, 'Dismiss'));
 }
 
+/* ---------- review ---------- */
+const pile = () => data.items.filter(i => i.review === true);
+function renderReviewCount(){
+  const n = pile().length;
+  $('#menuReview').hidden = !n;
+  $('#menuReview').textContent = 'Notes to review (' + n + ')';
+  $('#menuBadge').hidden = !n;
+  $('#menuBadge').textContent = n;
+}
+function colourNotice(cols, from){
+  if (!cols.length) return;
+  const seen = [...new Map(cols.map(c => [c.hex, c])).values()];
+  notify('New colour' + (seen.length > 1 ? 's' : '') + ' added: ' + seen.map(c => c.name).join(', ') + (from ? ' (from ' + from + ')' : ''),
+    {label:'Manage tags', run:() => { renderTagMgr(); $('#tagsDlg').showModal(); }});
+}
+function renderReviewList(){
+  const list = $('#reviewList'), items = pile();
+  if (!items.length){ $('#reviewDlg').close(); return; }
+  list.replaceChildren(...items.map(p => {
+    const m = matchFor(data, p), first = splitBlocks(p.notes)[0] || '';
+    return h('article', {class:'card reviewcard', onclick:() => openRead(p, true)},
+      h('h3', {}, h('span', {class:'ttl'}, p.title)),
+      p.tags.length ? h('div', {class:'chips thin'}, p.tags.map(t => tagChip(t, {}))) : null,
+      first ? h('div', {class:'notes'}, h('p', {}, first)) : null,
+      m.target ? h('p', {class:'matchline'}, 'You already have a note called "' + m.target.title + '"') : null,
+      h('div', {class:'edited'}, 'From ' + (p.from || 'unknown') + ' \u00b7 ' + formatDate(p.updated)));
+  }));
+}
+function openReview(){
+  renderReviewList();
+  if (pile().length) $('#reviewDlg').showModal();
+}
+function afterApprove(res, from){
+  $('#readDlg').close();
+  changed();
+  renderReviewCount();
+  colourNotice(res.newColours, from);
+  renderReviewList();
+}
+function renderReviewBar(p){
+  const m = matchFor(data, p), name = loadSettings().name.trim();
+  const isNew = t => !liveItems(data).some(i => i.tags.some(x => key(x) === key(t))) && !data.tagColors[key(t)];
+  const info = [h('div', {class:'chips thin'}, p.tags.map(t => tagChip(t + (isNew(t) ? ' (new)' : ''),
+    {title:isNew(t) ? 'Rename this new tag' : '', onclick:isNew(t) ? () => renameNewTag(p, t) : null})))];
+  info.push(h('p', {class:'hint'}, 'From ' + (p.from || 'unknown')));
+  if (m.target){
+    info.push(h('p', {class:'matchline'}, 'You already have a note called "' + m.target.title + '"'));
+    if (m.newer) info.push(h('p', {class:'matchline warn'}, 'Yours is newer (edited ' + formatDate(m.target.updated) + ')'));
+    if (m.clash) info.push(h('p', {class:'matchline warn'}, 'It also has the same title as "' + m.clash.title + '". Rename it first, or edit its title.'));
+    info.push(h('button', {class:'btn small', type:'button', onclick:() => openMine(m.target)}, 'View mine'));
+  }
+  $('#reviewInfo').replaceChildren(...info);
+  const act = (label, cls, run) => h('button', {class:'btn ' + cls, type:'button', onclick:run}, label);
+  const del = act('Delete', 'danger', () => { data.items.splice(data.items.indexOf(p), 1); afterApprove({newColours:[]}); });
+  const ed = act('Edit', '', () => {
+    openEdit(p);
+    $('#editDlg').addEventListener('close', () => { if (data.items.includes(p)) openRead(p, true); else afterApprove({newColours:[]}); }, {once:true});
+  });
+  const run = opts => { try { afterApprove(approve(data, p, {editorName:name, edited:false, ...opts}), p.from); } catch(e){ notify(e.message); } };
+  const rename = act('Rename', '', async () => { const t = await askText('New title for this note:', p.title); if (t) run({mode:'rename', newTitle:t}); });
+  const buttons = m.target
+    ? [del, ed, rename, act('Replace mine', 'primary', () => m.clash ? notify('Rename it first: it also matches "' + m.clash.title + '".') : run({mode:'replace'}))]
+    : [del, ed, act('Approve', 'primary', () => run({mode:'new'}))];
+  $('#reviewBar').replaceChildren(...buttons);
+}
+async function renameNewTag(p, t){
+  const to = await askText('Rename the tag "' + t + '" to:', t);
+  if (!to || to === t) return;
+  const others = pile().some(o => o !== p && o.tags.some(x => key(x) === key(t)));
+  const all = others && confirm('Rename "' + t + '" on all notes to review? Cancel renames it on this note only.');
+  renamePileTag(data, p, t, to, all);
+  changed();
+  openRead(p, true);
+}
+function openMine(it){
+  $('#mineTitle').textContent = it.title;
+  $('#mineText').replaceChildren(...(splitBlocks(it.notes).map(t => h('p', {}, t))));
+  $('#mineDlg').showModal();
+}
+$('#mineClose').onclick = () => $('#mineDlg').close();
+$('#menuReview').onclick = () => { $('#menuDlg').close(); openReview(); };
+$('#reviewClose').onclick = () => $('#reviewDlg').close();
+$('#reviewDelAll').onclick = () => {
+  if (!confirm('Delete all ' + pile().length + ' notes waiting for review? This cannot be undone.')) return;
+  data.items = data.items.filter(i => i.review !== true);
+  changed(); renderReviewCount(); $('#reviewDlg').close();
+};
+$('#reviewAll').onclick = () => {
+  const plan = planApproveAll(data);
+  if (plan.stop){ alert(plan.stop); return; }
+  if (!plan.overwrites.length){ doApproveAll(); return; }
+  $('#overList').replaceChildren(...plan.overwrites.map(o => h('li', {}, o.title + (o.newer ? ' (yours is newer)' : ''))));
+  $('#overDlg').showModal();
+};
+function doApproveAll(){
+  const res = approveAll(data, loadSettings().name.trim());
+  $('#overDlg').close();
+  afterApprove(res);
+}
+$('#overCancel').onclick = () => $('#overDlg').close();
+$('#overGo').onclick = doApproveAll;
+
 /* ---------- colours ---------- */
 function applyTheme(t){
   const root = document.documentElement.style;
@@ -689,7 +802,7 @@ $('#settingsForm').onsubmit = e => {
 /* ---------- start ---------- */
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
 platform.onBack(async () => {
-  const open = [...document.querySelectorAll('dialog[open]')];
+  const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (+a.dataset.openedAt || 0) - (+b.dataset.openedAt || 0));
   if (open.length) open[open.length - 1].close();
   else if ($('#side').classList.contains('open')) $('#side').classList.remove('open');
   else { await saver.flush(); platform.exit(); }

@@ -214,3 +214,17 @@ dialog.strip .row{display:flex;gap:8px;align-items:center}
 .card h3 .pick[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 .sideacts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 .sideacts:empty{display:none}
+
+#menuBtn{position:relative}
+.badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font:600 .7rem/18px var(--body);text-align:center}
+.reviewacts{justify-content:space-between;margin:8px 0}
+#reviewList{padding-bottom:40px}
+.reviewcard{cursor:pointer}
+.matchline{margin:6px 0 0;font-size:.9rem;color:var(--accent)}
+.matchline.warn{color:var(--warn)}
+.reviewinfo{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);flex:none}
+.reviewinfo .chips .chip{cursor:pointer}
+#reviewBar .btn{font-size:1rem}
+.minetext{user-select:text;-webkit-user-select:text}
+.minetext p{font-size:1.15rem;line-height:1.6;white-space:pre-wrap;margin:0 0 .8em}
+#overList{max-height:40vh;overflow:auto}
