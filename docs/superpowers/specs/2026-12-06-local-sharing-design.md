@@ -1,7 +1,7 @@
 # Organiser: local sharing, review inbox, import/export (design)
 
 Date: 2026-12-06
-Status: draft (builder check done), for Ariel's approval
+Status: approved 2026-12-06
 Applies to: the shared `www/` code plus new native pieces on Android (`android/`) and the PC (`desktop/`). Release: v2.0.0, everything in one release as Ariel decided (one tag builds the APK and the Windows installer, as now).
 
 ## Why
