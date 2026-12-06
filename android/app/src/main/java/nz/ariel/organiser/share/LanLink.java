@@ -77,7 +77,8 @@ class LanLink {
             @Override public void onServiceUnregistered(NsdServiceInfo i) {}
             @Override public void onUnregistrationFailed(NsdServiceInfo i, int code) {}
         };
-        nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration);
+        // Hidden: not announced, so nobody finds this socket; discovering others still runs below.
+        if (!advert.optBoolean("hidden", false)) nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration);
 
         discovery = new NsdManager.DiscoveryListener() {
             @Override public void onDiscoveryStarted(String t) {}

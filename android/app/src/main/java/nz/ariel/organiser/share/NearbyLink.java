@@ -166,7 +166,9 @@ class NearbyLink {
     void start(JSObject advert) {
         localInfo = pack(advert);
         running = true;
-        client.startAdvertising(localInfo, SERVICE_ID, lifecycle, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build());
+        // Hidden: discovering others still works, and a discoverer can request a connection without advertising.
+        if (!advert.optBoolean("hidden", false))
+            client.startAdvertising(localInfo, SERVICE_ID, lifecycle, new AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build());
         client.startDiscovery(SERVICE_ID, discovery, new DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build());
     }
 

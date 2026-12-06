@@ -163,7 +163,7 @@ dialog.read[open]{display:block}
 .readtext p.cur{opacity:1;border-left-color:var(--accent)}
 .readnav{display:flex;align-items:center;gap:12px;padding-top:10px;border-top:1px solid var(--line);flex:none}
 .readnav .btn{flex:1;min-height:56px;font-size:1.1rem}
-.readnav .btn:disabled{opacity:.4;cursor:default}
+.btn:disabled{opacity:.4;cursor:default}
 #readPos{color:var(--muted);font-size:.9rem;min-width:56px;text-align:center}
 
 h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -178,6 +178,7 @@ h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* A black strip behind the phone's back/home buttons so they stay visible over any theme. Height is 0 where there are no buttons (PC).
    Full-screen dialogs sit in the top layer, above body, so they draw their own. */
 body::before,dialog.read[open]::after,dialog.strip[open]::after,dialog#lightbox[open]::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(--sab);background:#000;z-index:30;pointer-events:none}
+body.sharing:not(.unsaved)::after{content:"";position:fixed;top:var(--sat);right:var(--sar);bottom:var(--sab);left:var(--sal);border:4px solid var(--share);pointer-events:none;z-index:20}
 body.unsaved::after{content:"";position:fixed;top:var(--sat);right:var(--sar);bottom:var(--sab);left:var(--sal);border:4px solid var(--danger);pointer-events:none;z-index:20}
 #unsaved{background:var(--danger);color:var(--accent-ink);padding:calc(6px + var(--sat)) calc(16px + var(--sar)) 6px calc(16px + var(--sal));text-align:center}
 #unsaved button{border:0;background:none;color:inherit;font:600 1rem var(--body);cursor:pointer;min-height:32px}
@@ -233,7 +234,19 @@ dialog.strip .row{display:flex;gap:8px;align-items:center}
 
 /* sharing */
 #shareBtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.sharepanel{max-width:1100px;width:100%;margin:0 auto;border-top:1px solid var(--line);padding:8px 0 4px;display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.sharepanel{max-width:1100px;width:calc(100% - 32px);margin:12px auto 0;padding:10px 12px;border:2px solid var(--share);border-radius:10px;background:var(--panel);display:flex;flex-direction:column;gap:8px}
+.sharevis{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:32px;font-weight:400;font-size:inherit}
+.sharevis input{flex:none;width:18px;height:18px;margin:0}
+.shareacts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.refused{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.stack{display:flex;flex-direction:column;gap:8px}
+/* Sharing has a fixed blue, not the theme accent, so it reads the same on every theme. */
+:root{--share:#2f7df6}
+/* Points back up to the share panel once it has scrolled under the header; bumps the header's bottom edge now and then. */
+.shareup{position:fixed;top:var(--headh, 0px);left:50%;transform:translateX(-50%);z-index:9;border:0;background:none;padding:6px 14px 8px;cursor:pointer;line-height:0}
+.shareup svg{width:28px;height:10px;fill:none;stroke:var(--share);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;animation:bump 2.4s ease-in-out infinite}
+@keyframes bump{0%,62%,100%{transform:translateY(0)}72%{transform:translateY(-6px)}80%{transform:translateY(-1px)}86%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.shareup svg{animation:none}}
 .sharehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .person{display:flex;flex-direction:column;gap:4px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
 .person.on{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}

@@ -60,11 +60,11 @@ jobs:
       - name: Name the APK
         run: |
           mkdir -p out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/organiser-$VERSION_NAME.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/Organiser-Android-installer-$VERSION_NAME.apk"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: organiser-apk
+          name: android-installer
           path: out/*.apk
 
       - name: Publish release
@@ -77,7 +77,8 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --generate-notes \
             || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
+          # The label after # is what the Release page shows instead of the file name.
+          for f in out/*.apk; do gh release upload "$GITHUB_REF_NAME" "$f#Android installer" --clobber; done
 
   windows:
     # Windows minutes count double against the private repo's free allowance, so build only for releases or on request.
@@ -100,7 +101,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: organiser-windows
+          name: windows-installer
           path: desktop/dist/*.exe
 
       - name: Publish release
@@ -113,4 +114,4 @@ jobs:
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
             || gh release create "$GITHUB_REF_NAME" --generate-notes \
             || gh release view "$GITHUB_REF_NAME" >/dev/null
-          gh release upload "$GITHUB_REF_NAME" desktop/dist/*.exe --clobber
+          for f in desktop/dist/*.exe; do gh release upload "$GITHUB_REF_NAME" "$f#Windows installer" --clobber; done

@@ -50,7 +50,7 @@ Expected: two jobs, **android** and **windows**, both ending with a green tick. 
 gh release view v1.1.0
 ```
 
-Expected: two files, `organiser-1.1.0.apk` and `Organiser-Setup-1.1.0.exe`. You can also open it in the browser:
+Expected: two files, **Android installer** (`Organiser-Android-installer-1.1.0.apk`) and **Windows installer** (`Organiser-Windows-installer-1.1.0.exe`). You can also open it in the browser:
 
 ```powershell
 gh release view v1.1.0 --web
@@ -62,7 +62,7 @@ You can also build the installer without tagging. On GitHub, go to **Actions →
 
 ## 2. Install on Windows
 
-1. Download `Organiser-Setup-1.1.0.exe` from the release page (you need to be signed in to GitHub, because the repo is private).
+1. Download **Windows installer** (`Organiser-Windows-installer-1.1.0.exe`) from the release page (you need to be signed in to GitHub, because the repo is private).
 2. Run it. Windows shows **"Windows protected your PC"**. This is because the installer isn't code-signed, which costs money every year. Click **More info**, then **Run anyway**.
 3. Click through the setup wizard. It installs for your user only, so no admin password is needed, and it adds Start menu and desktop shortcuts.
 
@@ -95,6 +95,9 @@ Until sync exists, **edit on one device at a time**, and move the library across
 
 **Why Replace, not Merge:** Merge doesn't know about deletions. A note you deleted on one device would come back from the other device's copy. Merge is safe only for adding notes from a file you know is newer in every way. The sync round will fix this properly.
 
+## First open
+Three short pages show how to add, organise and share notes (**Prev**, **Next**, **Skip all**). They show once per device; **☰ → Restart tutorial** shows them again.
+
 ## Finding notes and tag colours
 - Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
 - Tags → Manage: tap a colour in the Colours list to change its name or shade (every tag using it changes too), or use Move earlier / Move later to change the order. Tags are listed in colour order. Built-in colours can be changed and moved but not removed.
@@ -105,12 +108,15 @@ Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or 
 
 1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
 2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
-3. Everyone nearby with Share on appears in the list. Tap a person to pick them. You can pick several.
+3. Everyone nearby with Share on appears in the list. You don't need to pick anyone to receive: anyone can offer you notes, and you choose. Tap a person only to send to them. You can pick several.
 4. Send:
    - **One note:** the arrow next to its pencil.
-   - **By tags:** open Tags, pick tags, then **Send N notes**. It uses the same any/all rule as the filter.
-   - **Everything:** **Send everything** on the Tags page.
-5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept** or **Decline**.
+   - **What's on screen:** narrow the list with tags and Filter (or leave it, for everything), then **Share all N results** in the share panel.
+5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept**, **Decline** or **Refuse…**. Refuse turns that person away for a year, a month or an hour: their offers are declined without asking you. Refused people are listed in the share panel with **Undo**.
+
+The share panel sits at the top of the page and scrolls away with the notes. While sharing, the screen has a blue outline, and a small blue arrow under the header takes you back to the panel.
+
+**Invisible.** Tick **Invisible** in the share panel and nobody can find you (anyone already connected loses you too), but you can still see people and send to them. Phone to PC over Bluetooth doesn't work while invisible, because the PC finds the phone through the phone's announcement.
 6. A progress bar shows at the bottom on both sides.
 7. Press **Stop sharing** when you're done. A transfer that's already running still finishes.
 

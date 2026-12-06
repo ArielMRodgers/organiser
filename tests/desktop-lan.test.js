@@ -77,3 +77,21 @@ test('a frame announcing more than the cap closes the connection', async () => {
     await closed;
   } finally { await a.stop(); await b.stop(); }
 });
+
+test('a hidden instance finds others and connects to them, but is never found', async () => {
+  const a = createLan({advert:{...advert('eeee5555', 'Ariel'), hidden:true}});
+  const b = createLan({advert:advert('ffff6666', 'Sam')});
+  const seenByB = [];
+  b.on('found', p => seenByB.push(p.advert.fp));
+  try {
+    const foundByA = waitFor(a, 'found', p => p.advert.fp === 'ffff6666');
+    await a.start({...advert('eeee5555', 'Ariel'), hidden:true}); await b.start();
+    const found = await foundByA;
+    const incoming = waitFor(b, 'incoming');
+    const connId = await a.connect(found.peerId);
+    await incoming;
+    await new Promise(r => setTimeout(r, 1500));
+    assert.ok(!seenByB.includes('eeee5555'));
+    await a.close(connId);
+  } finally { await a.stop(); await b.stop(); }
+});

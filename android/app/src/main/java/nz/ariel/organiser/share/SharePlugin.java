@@ -184,7 +184,8 @@ public class SharePlugin extends Plugin {
         if (advert == null) { call.reject("No advert"); return; }
         if (nearbyReason() == null) { try { nearby.start(advert); } catch (RuntimeException ignored) {} }
         if (lanReason() == null) { try { lan.start(advert); } catch (Exception ignored) {} }
-        if (bleReason() == null) { try { ble.start(advert); } catch (RuntimeException ignored) {} }
+        // Over Bluetooth the PC finds the phone only through its advert, so a hidden phone has nothing to offer there.
+        if (bleReason() == null && !advert.optBoolean("hidden", false)) { try { ble.start(advert); } catch (RuntimeException ignored) {} }
         call.resolve();
     }
 

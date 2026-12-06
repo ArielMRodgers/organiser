@@ -12,9 +12,9 @@ function semverCmp(a, b){
   return 0;
 }
 
-export function createShareSession({transport, identity, name, appVersion, platform, onEvent, liveItems = () => [], protocol = PROTOCOL, now = Date.now, idleMs = 45000}){
+export function createShareSession({transport, identity, name, appVersion, platform, onEvent, liveItems = () => [], isRefused = () => false, protocol = PROTOCOL, now = Date.now, idleMs = 45000}){
   const peers = new Map(), conns = new Map(), transfers = new Map(), speed = {};
-  let sharing = false, lastBackground, watchdog = null;
+  let sharing = false, visible = true, lastBackground, watchdog = null;
   const emit = e => onEvent && onEvent(e);
   const label = p => p.name + ' ' + p.code;
   const me = () => name + ' ' + identity.code;
@@ -122,14 +122,15 @@ export function createShareSession({transport, identity, name, appVersion, platf
     const outOffered = mine && t.dir === 'out' && t.state === 'offered';
     const inSending = mine && t.dir === 'in' && t.state === 'sending';
     switch (msg.type){
-      case 'offer': return !t && Array.isArray(msg.manifest) && onOffer(conn, msg);
+      // Someone refused is told no straight away and never reaches the prompt.
+      case 'offer': return !t && Array.isArray(msg.manifest) && (isRefused(conn.fp) ? sendMsg(conn, {type:'decline', transferId:msg.transferId}) : onOffer(conn, msg));
       // Not awaited: the send loop waits for acks, which arrive on this same message queue.
       case 'accept': if (outOffered) runSend(t, new Set(Array.isArray(msg.skip) ? msg.skip : [])); return;
       case 'decline': return outOffered && finish(t, {declined:true});
       case 'note': return inSending && msg.item && typeof msg.item === 'object' && onNote(t, msg);
       case 'ack': return mine && t.dir === 'out' && t.acks && msg.id === t.inFlight && t.acks(msg);
       case 'done': return inSending && onDone(t);
-      case 'update-request': return sendApk(conn);
+      case 'update-request': return !isRefused(conn.fp) && sendApk(conn);
       case 'apk': {
         const p = peer(conn.fp);
         if (!p.updateAsked) return;
@@ -276,7 +277,18 @@ export function createShareSession({transport, identity, name, appVersion, platf
   return {
     async start(){
       sharing = true;
-      await transport.start({fp:identity.fp, name, code:identity.code, proto:protocol, app:appVersion, platform});
+      await transport.start({fp:identity.fp, name, code:identity.code, proto:protocol, app:appVersion, platform, hidden:!visible});
+    },
+    visible: () => visible,
+    // Hidden: still finding others and able to send, but not announcing ourselves. The links only take this at start,
+    // so a running share restarts; open connections carry on.
+    async setVisible(on){
+      visible = !!on;
+      if (!sharing) return;
+      await transport.stop();
+      // Someone already connected would otherwise keep seeing us; a transfer in progress is left to finish.
+      if (!visible) closeIdle();
+      await this.start();
     },
     async stopSharing(){
       sharing = false;

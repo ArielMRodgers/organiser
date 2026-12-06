@@ -13,12 +13,16 @@ export function createFakeNetwork(){
         async prepare(){},
         async start(advert){
           t.started = true; t.advert = advert;
+          // A hidden device still finds others but doesn't announce itself.
           for (const o of devices.values()) if (o !== t && o.started){
-            o.linkTypes.forEach(link => t.emit('found', {peerId:o.id, link, advert:o.advert}));
-            t.linkTypes.forEach(link => o.emit('found', {peerId:id, link, advert}));
+            if (!o.advert.hidden) o.linkTypes.forEach(link => t.emit('found', {peerId:o.id, link, advert:o.advert}));
+            if (!advert.hidden) t.linkTypes.forEach(link => o.emit('found', {peerId:id, link, advert}));
           }
         },
-        async stop(){ t.started = false; },
+        async stop(){
+          t.started = false;
+          for (const o of devices.values()) if (o !== t) t.linkTypes.forEach(link => o.emit('lost', {peerId:id, link}));
+        },
         async connect(peerId, link){
           const other = devices.get(peerId);
           const a = 'c' + (next++), b = 'c' + (next++);

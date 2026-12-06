@@ -25,12 +25,17 @@
     <input type="search" id="search" placeholder="Filter" aria-label="Filter">
     <button class="btn" id="catToggle" type="button">Tags<span id="catCount"></span></button>
   </div>
-  <div class="sharepanel" id="sharePanel" hidden>
-    <div class="sharehead"><span id="shareMe"></span><button class="btn small" id="shareStop" type="button">Stop sharing</button></div>
-    <div id="sharePeople" role="list"></div>
-    <p class="hint" id="shareLinks"></p>
-  </div>
 </header>
+<button class="shareup" id="shareUp" type="button" aria-label="Back to sharing" hidden><svg viewBox="0 0 28 10" aria-hidden="true"><path d="M3 8 14 2.5 25 8"/></svg></button>
+<div class="sharepanel" id="sharePanel" hidden>
+  <div class="sharehead"><span id="shareMe"></span><button class="btn small" id="shareStop" type="button">Stop sharing</button></div>
+  <p class="hint">Ready to receive from anyone. Pick people only to send to them.</p>
+  <label class="sharevis"><input type="checkbox" id="shareHidden"> Invisible (others can't find you; you can still send)</label>
+  <div id="sharePeople" role="list"></div>
+  <div class="shareacts"><button class="btn primary" id="shareAll" type="button"></button><span class="hint" id="shareAllHint"></span></div>
+  <div id="shareRefused"></div>
+  <p class="hint" id="shareLinks"></p>
+</div>
 
 <main>
   <aside id="side">
@@ -123,6 +128,8 @@
     <h2>Receive notes?</h2>
     <p id="acceptMsg"></p>
     <div class="row">
+      <button class="btn" id="acceptRefuse" type="button">Refuse&hellip;</button>
+      <span class="spacer"></span>
       <button class="btn" id="acceptNo" type="button">Decline</button>
       <button class="btn primary" id="acceptYes" type="button">Accept</button>
     </div>
@@ -130,6 +137,32 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button class="btn small" id="toastAct" type="button" hidden></button><button class="btn small" id="toastClose" type="button" aria-label="Close">&times;</button></div>
+
+<dialog id="tutDlg" aria-labelledby="tutTitle">
+  <div class="box">
+    <p class="hint" id="tutStep"></p>
+    <h2 id="tutTitle"></h2>
+    <p id="tutText"></p>
+    <div class="row">
+      <button class="btn" id="tutSkip" type="button">Skip all</button>
+      <span class="spacer"></span>
+      <button class="btn" id="tutPrev" type="button">Prev</button>
+      <button class="btn primary" id="tutNext" type="button">Next</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="refuseDlg">
+  <div class="box">
+    <p id="refuseMsg"></p>
+    <div class="stack">
+      <button class="btn" type="button" data-period="year">Refuse for a year</button>
+      <button class="btn" type="button" data-period="month">Refuse for a month</button>
+      <button class="btn" type="button" data-period="hour">Refuse for an hour</button>
+      <button class="btn" type="button" id="refuseCancel">Cancel</button>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="importDlg">
   <div class="box">
@@ -187,6 +220,7 @@
     <button type="button" role="menuitem" id="menuColours">Colours</button>
     <button type="button" role="menuitem" id="menuReview" hidden>Notes to review</button>
     <button type="button" role="menuitem" id="menuIo">Import / Export</button>
+    <button type="button" role="menuitem" id="menuTutorial">Restart tutorial</button>
     <div class="menusep" role="separator"></div>
     <p class="menuhead" id="sortHead">Sort</p>
     <div role="group" aria-labelledby="sortHead" id="sortItems">

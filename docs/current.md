@@ -1,6 +1,6 @@
 # Organiser: current state
 
-**Updated:** 2026-12-06 (v2.1.0 on main, not pushed)
+**Updated:** 2026-12-06 (v2.2.0 on main, not pushed)
 
 ## What it is
 A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capacitor 9) and a Windows app (Electron 45), both from the same plain HTML/CSS/JS in `www/`, no bundler.
@@ -26,6 +26,23 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
   - Built-in White is now Off-white `#f2efe8`; saved pure-white built-ins migrate.
   - Manage tags: tap a colour to change it (name, shade) or move it earlier/later; order sets tag order.
   - Checked: tests 130/130, browser preview at phone size, Android build + lintVitalRelease, the packed Windows app starts. Not checked on the phone: the black strip height and light nav icons on HyperOS.
+
+- **v2.1.0 released 2026-12-06.**
+- **v2.2.0 (committed on main, not pushed or tagged):**
+  - Receiving needs no pick: anyone can offer, you accept, decline or **Refuse…** (that person, by device key, for a year/month/hour; `www/js/refuse.js`, localStorage `organiser-refused`; undo list in the share panel).
+  - **Share all N results** in the share panel sends exactly what the list shows (tags + Filter); the Tags panel send buttons are gone.
+  - **Invisible** (share panel, localStorage `organiser-invisible`): links restart without adverts (PC mDNS answers, Android Nearby advertising, NSD registration, BLE advert); idle connections drop. Phone→PC Bluetooth can't work while invisible; a note says so.
+  - Blue outline while sharing (red "not saved" wins). Share panel moved out of the sticky header to the top of the page; a tappable blue arrow under the header bumps while it's scrolled away.
+  - Tutorial: 3 pages once per device (`www/js/tutorial.js`, localStorage `organiser-tutorial`), ☰ → Restart tutorial.
+  - Release files: `Organiser-Android-installer-<v>.apk` / `Organiser-Windows-installer-<v>.exe`, labelled "Android installer" / "Windows installer"; Actions downloads `android-installer` / `windows-installer`.
+  - Fix: on the PC, stopping Wi-Fi sharing waited for open connections to finish.
+  - Checked: tests 144/144, two-tab browser check at phone size, Android build + lint. Not on devices yet.
+
+## v2.2.0 on-device checks (not yet done)
+- [ ] Phone ↔ PC: send from either without the receiver picking anyone; Refuse… then the sender gets "declined"; Undo.
+- [ ] Invisible on the phone: the PC loses it; the phone can still send to the PC over Wi-Fi.
+- [ ] Release page shows "Android installer" and "Windows installer".
+- [ ] Tutorial shows once after updating; Restart tutorial works.
 
 ## v2.1.0 on-device checks (not yet done)
 - [ ] Windows: the installer from the v2.1.0 release starts without the JavaScript error.
@@ -66,7 +83,8 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - Desktop: `cd desktop`, `npm install`, `npm start` (uses your real data folder; set `ORGANISER_USER_DATA` to a scratch folder for a throwaway profile). `npm run dist` builds the installer.
 
 ## Next
-0. Ariel: push main and tag `v2.1.0` (CI builds both files). Then the v2.1.0 and v2.0.0 checklists above.
+0. Ariel: push main and tag `v2.2.0`. Then the v2.2.0, v2.1.0 and v2.0.0 checklists above.
+1. Next round: multiple libraries (start new library from the menu, swipe/arrows on the title to cycle, send a review note to another library). Needs its own plan; v3.0.0.
 1. Ariel: install v1.2.0 (or v1.3.0 once tagged) on both, then check:
    - Phone: tags easy to tap; the screen stays awake in Read beyond the normal sleep time; back closes Read and the menu; swiping steps in Read; Settings → Your name = Ariel fills all 92 notes.
    - v1.3.0 Colours: with a dark custom background, check the phone's status bar icons are still visible (they follow the system theme, not the app colours).

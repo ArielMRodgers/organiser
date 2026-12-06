@@ -113,7 +113,7 @@ export function createLan({advert, port = 0}){
   const short = advert.fp.slice(0, 12);
   const instance = `${advert.code}-${short}.${SERVICE}`, host = `organiser-${short}.local`;
   const peers = new Map(), conns = new Map();
-  let udp = null, server = null, timer = null, sendChain = Promise.resolve();
+  let udp = null, server = null, timer = null, sendChain = Promise.resolve(), hidden = !!advert.hidden;
 
   function records(ttl){
     return [
@@ -138,7 +138,8 @@ export function createLan({advert, port = 0}){
     });
     return sendChain;
   }
-  const announce = (ttl = TTL) => multicast(encodePacket({response:true, answers:records(ttl)}));
+  // Hidden: no announcements and no answers, so nobody can find us, but our own queries still find others.
+  const announce = (ttl = TTL) => hidden ? Promise.resolve() : multicast(encodePacket({response:true, answers:records(ttl)}));
   const query = () => multicast(encodePacket({questions:[{name:SERVICE, type:'PTR'}]}));
 
   function onPacket(buf, rinfo){
@@ -201,8 +202,9 @@ export function createLan({advert, port = 0}){
 
   return {
     on(ev, cb){ (handlers[ev] = handlers[ev] || []).push(cb); },
-    async start(){
+    async start(a){
       if (udp) return;
+      hidden = !!(a ? a.hidden : advert.hidden);
       server = net.createServer(sock => emit('incoming', {connId:wire(sock), link:'lan'}));
       await new Promise((res, rej) => { server.once('error', rej); server.listen(port, () => res()); });
       udp = dgram.createSocket({type:'udp4', reuseAddr:true});
@@ -227,7 +229,8 @@ export function createLan({advert, port = 0}){
       const u = udp, s = server;
       udp = null; server = null;
       try { u.close(); } catch {}
-      await new Promise(res => s.close(() => res()));
+      // close() stops new connections at once; its callback would wait for every open one to finish, so don't await it.
+      s.close();
       for (const peerId of peers.keys()) emit('lost', {peerId, link:'lan'});
       peers.clear();
     },

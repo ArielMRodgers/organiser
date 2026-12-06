@@ -8,8 +8,9 @@ export function createBroadcastTransport(){
   const post = m => ch.postMessage({...m, from:me});
   ch.onmessage = ({data:m}) => {
     if (m.from === me || (m.to && m.to !== me)) return;
-    if (m.t === 'query' && advert) post({t:'advert', advert});
-    else if (m.t === 'advert' && advert){ emit('found', {peerId:m.from, link:'lan', advert:m.advert}); if (m.reply !== false) post({t:'advert', advert, to:m.from, reply:false}); }
+    // A hidden tab answers nobody, but still hears the others.
+    if (m.t === 'query' && advert && !advert.hidden) post({t:'advert', advert, to:m.from, reply:false});
+    else if (m.t === 'advert' && advert){ emit('found', {peerId:m.from, link:'lan', advert:m.advert}); if (m.reply !== false && !advert.hidden) post({t:'advert', advert, to:m.from, reply:false}); }
     else if (m.t === 'bye') emit('lost', {peerId:m.from, link:'lan'});
     else if (m.t === 'connect'){ peerOf.set(m.connId, m.from); emit('incoming', {connId:m.connId, link:'lan'}); }
     else if (m.t === 'data' && peerOf.has(m.connId)) emit('data', {connId:m.connId, bytes:new Uint8Array(m.bytes)});
@@ -20,7 +21,7 @@ export function createBroadcastTransport(){
     on(ev, cb){ (handlers[ev] = handlers[ev] || []).push(cb); },
     async links(){ return {nearby:off, lan:{ok:true}, ble:off}; },
     async prepare(){},
-    async start(a){ advert = a; post({t:'advert', advert}); },
+    async start(a){ advert = a; post(a.hidden ? {t:'query'} : {t:'advert', advert}); },
     async stop(){ advert = null; post({t:'bye'}); },
     async connect(peerId){
       const connId = me + '-' + Math.random().toString(36).slice(2, 8);

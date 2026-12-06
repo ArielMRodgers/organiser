@@ -96,13 +96,13 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Expected: a second build runs. When it's green, your repo's **Releases** page shows **v1.0.0** with `organiser-1.0.0.apk` attached.
+Expected: a second build runs. When it's green, your repo's **Releases** page shows **v1.0.0** with **Android installer** (`Organiser-Android-installer-1.0.0.apk`) attached.
 
 ## 6. Get the APK onto the phone
 
 Pick one:
 
-- **From GitHub:** on the phone, open github.com in your browser and sign in (the repo is private). Open your `organiser` repo, then **Releases**, and tap `organiser-1.0.0.apk`.
+- **From GitHub:** on the phone, open github.com in your browser and sign in (the repo is private). Open your `organiser` repo, then **Releases**, and tap **Android installer**.
 - **Through Dropbox:** on the PC, run `gh release download v1.0.0 --dir "T:\TV Dropbox\Storage 3\Ariels Phone Sync"`. When Dropbox has synced, open the APK from the Dropbox app on the phone.
 
 ## 7. Install it
@@ -130,7 +130,10 @@ git tag v1.0.1
 git push origin main v1.0.1
 ```
 
-Expected: the build runs, and the Releases page gets `organiser-1.0.1.apk`. Download it the same way as step 6 and tap **Install**. It installs over the old version, and your notes stay.
+Expected: the build runs, and the Releases page gets a new **Android installer**. Download it the same way as step 6 and tap **Install**. It installs over the old version, and your notes stay.
+
+## First open
+Three short pages show how to add, organise and share notes (**Prev**, **Next**, **Skip all**). They show once per device; **☰ → Restart tutorial** shows them again.
 
 ## Finding notes and tag colours
 - Type two or more words in Filter (for example `front kick`) and the closest matches come first: the exact phrase in a title, then the phrase anywhere, then notes with all the words apart. Notes with only some of the words follow under "Other matches".
@@ -142,12 +145,15 @@ Sharing sends notes straight to someone nearby: phone to phone, phone to PC, or 
 
 1. Both people press **Share** (top right). You need a name first: if you haven't set one, Settings opens.
 2. A panel opens showing **You appear as Ariel QX4**. The three letters are your code, so two people with the same name can tell each other apart. Read them out if you need to check you've got the right person.
-3. Everyone nearby with Share on appears in the list. Tap a person to pick them. You can pick several.
+3. Everyone nearby with Share on appears in the list. You don't need to pick anyone to receive: anyone can offer you notes, and you choose. Tap a person only to send to them. You can pick several.
 4. Send:
    - **One note:** the arrow next to its pencil.
-   - **By tags:** open Tags, pick tags, then **Send N notes**. It uses the same any/all rule as the filter.
-   - **Everything:** **Send everything** on the Tags page.
-5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept** or **Decline**.
+   - **What's on screen:** narrow the list with tags and Filter (or leave it, for everything), then **Share all N results** in the share panel.
+5. The other person sees how many notes are coming, how big they are and how many they already have. They tap **Accept**, **Decline** or **Refuse…**. Refuse turns that person away for a year, a month or an hour: their offers are declined without asking you. Refused people are listed in the share panel with **Undo**.
+
+The share panel sits at the top of the page and scrolls away with the notes. While sharing, the screen has a blue outline, and a small blue arrow under the header takes you back to the panel.
+
+**Invisible.** Tick **Invisible** in the share panel and nobody can find you (anyone already connected loses you too), but you can still see people and send to them. Phone to PC over Bluetooth doesn't work while invisible, because the PC finds the phone through the phone's announcement.
 6. A progress bar shows at the bottom on both sides.
 7. Press **Stop sharing** when you're done. A transfer that's already running still finishes.
 

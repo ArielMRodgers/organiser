@@ -14,7 +14,7 @@ async function device(net, id, name, opts = {}){
   if (opts.advert) { const start = transport.start; transport.start = a => start({ ...a, ...opts.advert }); }
   const events = [], identity = await deviceIdentity(store());
   const s = createShareSession({ transport, identity, name, appVersion: opts.app || '2.0.0', platform: 'test', idleMs: opts.idleMs,
-    protocol: opts.protocol, liveItems: () => opts.live || [], onEvent: e => { events.push(e); if (opts.onEvent) opts.onEvent(e, s); } });
+    protocol: opts.protocol, isRefused: opts.isRefused, liveItems: () => opts.live || [], onEvent: e => { events.push(e); if (opts.onEvent) opts.onEvent(e, s); } });
   await s.start();
   return { s, events, transport, identity, of: type => events.filter(e => e.type === type) };
 }
@@ -214,4 +214,52 @@ test('a line that goes silent mid-transfer ends as stopped on both sides', async
   assert.equal(a.of('finished')[0].stopped, true);
   assert.equal(b.of('finished')[0].stopped, true);
   assert.equal(b.of('received')[0].items.length, 1);
+});
+
+test('a refused person is declined without asking; others still are asked', async () => {
+  const net = createFakeNetwork();
+  const refused = new Set();
+  const b = await device(net, 'B', 'Sam', { isRefused: fp => refused.has(fp) });
+  const bad = await device(net, 'A', 'Pest');
+  const good = await device(net, 'C', 'Lee');
+  refused.add(bad.identity.fp);
+  for (const d of [bad, good]){
+    await until(() => d.s.people().some(p => p.name === 'Sam'));
+    d.s.nominate(d.s.people().find(p => p.name === 'Sam').fp, true);
+    d.s.send([note('1', 'Tiger')]);
+  }
+  await until(() => bad.of('finished').length && b.of('offer').length);
+  assert.equal(bad.of('finished')[0].declined, true);
+  assert.deepEqual(b.of('offer').map(e => e.fp), [good.identity.fp]);
+});
+
+test('invisible: others stop seeing you, you still see and send to them', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel');
+  const b = await device(net, 'B', 'Sam', { onEvent: (e, s) => { if (e.type === 'offer') s.respond(e.transferId, true); } });
+  await until(() => b.s.people().length === 1);
+  await a.s.setVisible(false);
+  assert.equal(a.s.visible(), false);
+  await until(() => b.s.people().length === 0);
+  const c = await device(net, 'C', 'Lee');
+  await until(() => c.s.people().length === 1);
+  assert.equal(c.s.people()[0].name, 'Sam');
+  await until(() => a.s.people().length === 2);
+  a.s.nominate(a.s.people().find(p => p.name === 'Sam').fp, true);
+  a.s.send([note('1', 'Tiger')]);
+  await until(() => b.of('received').length);
+  await a.s.setVisible(true);
+  await until(() => c.s.people().length === 2);
+});
+
+test('going invisible drops idle connections, so someone already talking to you loses sight of you', async () => {
+  const net = createFakeNetwork();
+  const a = await device(net, 'A', 'Ariel', { onEvent: (e, s) => { if (e.type === 'offer') s.respond(e.transferId, false); } });
+  const b = await device(net, 'B', 'Sam');
+  await until(() => b.s.people().length === 1);
+  b.s.nominate(b.s.people()[0].fp, true);
+  b.s.send([note('1', 'Tiger')]);
+  await until(() => b.of('finished').length);
+  await a.s.setVisible(false);
+  await until(() => b.s.people().length === 0);
 });

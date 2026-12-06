@@ -7,6 +7,8 @@ import {importInto, importForReview, selectionBackup, taggedItems} from './trans
 import {matchFor, planApproveAll, approve, approveAll, renamePileTag, addToPile} from './review.js';
 import {tagColourMap, cleanIncoming} from './transfer.js';
 import {rankMatches} from './search.js';
+import {TUTORIAL, tutorialDue, markTutorialSeen, restartTutorial} from './tutorial.js';
+import {activeRefusals, isRefused, addRefusal, removeRefusal} from './refuse.js';
 import {deviceIdentity} from './share/crypto.js';
 import {createShareSession} from './share/session.js';
 import {APP_VERSION} from './version.js';
@@ -170,11 +172,13 @@ $('#exportSave').onclick = () => {
   platform.exportBackup(selectionBackup(data, picked)).then(() => setMode(null), e => alert('Could not export: ' + e.message));
 };
 function renderModeBits(){
-  if (mode === 'share' && anyNominated()){
-    const showing = taggedItems(data, sel, matchAll), all = liveItems(data);
-    $('#sideActs').replaceChildren(...[
-      sel.size ? h('button', {class:'btn small primary', type:'button', onclick:() => sendNotes(showing)}, 'Send ' + notes(showing.length)) : null,
-      h('button', {class:'btn small', type:'button', onclick:() => sendNotes(all)}, 'Send everything (' + notes(all.length) + ')')].filter(Boolean));
+  if (mode === 'share'){
+    // Whatever the list shows (tags and Filter together), so no filter means the whole library.
+    const n = shownItems().length, ready = anyNominated();
+    $('#shareAll').textContent = 'Share all ' + n + (n === 1 ? ' result' : ' results');
+    $('#shareAll').disabled = !ready || !n;
+    $('#shareAllHint').textContent = ready ? '' : 'Pick someone above to share with';
+    $('#sideActs').replaceChildren();
   } else if (mode === 'export'){
     $('#exportCount').textContent = picked.size + (picked.size === 1 ? ' note selected' : ' notes selected');
     const showing = taggedItems(data, sel, matchAll);
@@ -195,6 +199,7 @@ function tagList(){
 function toggle(k){ sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
 
 /* ---------- rendering ---------- */
+const shownItems = () => { const g = ranked(); return [...g.strong, ...g.weak]; };
 function ranked(){
   const r = taggedItems(data, sel, matchAll);
   if (sortBy === 'az') r.sort((a, b) => a.title.localeCompare(b.title, undefined, {numeric:true, sensitivity:'base'}));
@@ -768,6 +773,26 @@ function openMine(it){
   $('#mineDlg').showModal();
 }
 $('#mineClose').onclick = () => $('#mineDlg').close();
+let tutPage = 0;
+function showTutorial(i){
+  tutPage = i;
+  const p = TUTORIAL[i], last = i === TUTORIAL.length - 1;
+  $('#tutStep').textContent = (i + 1) + ' of ' + TUTORIAL.length;
+  $('#tutTitle').textContent = p.title;
+  $('#tutText').textContent = p.text;
+  $('#tutPrev').disabled = !i;
+  $('#tutNext').textContent = last ? 'Done' : 'Next';
+  if (!$('#tutDlg').open) $('#tutDlg').showModal();
+}
+const endTutorial = () => { markTutorialSeen(); $('#tutDlg').close(); };
+$('#tutPrev').onclick = () => showTutorial(Math.max(0, tutPage - 1));
+$('#tutNext').onclick = () => tutPage < TUTORIAL.length - 1 ? showTutorial(tutPage + 1) : endTutorial();
+$('#tutSkip').onclick = endTutorial;
+// However it closes (Skip, Done, Escape, the phone's back button) it counts as seen.
+$('#tutDlg').addEventListener('close', () => markTutorialSeen());
+$('#menuTutorial').onclick = () => { $('#menuDlg').close(); restartTutorial(); showTutorial(0); };
+if (tutorialDue()) showTutorial(0);
+
 $('#menuReview').onclick = () => { $('#menuDlg').close(); openReview(); };
 $('#reviewClose').onclick = () => $('#reviewDlg').close();
 $('#reviewDelAll').onclick = () => {
@@ -803,12 +828,22 @@ function awake(reason, on){
 const RELEASES = 'https://github.com/ArielMRodgers/organiser/releases';
 const LINK_TEXT = {'nearby-wifi':'Nearby (Wi-Fi)', nearby:'Nearby (Bluetooth)', lan:'Wi-Fi', ble:'Bluetooth'};
 let session = null, offerQueue = [];
+const REFUSED_KEY = 'organiser-refused', INVISIBLE_KEY = 'organiser-invisible';
+const loadRefused = () => { try { return JSON.parse(localStorage.getItem(REFUSED_KEY)) || []; } catch { return []; } };
+const saveRefused = list => localStorage.setItem(REFUSED_KEY, JSON.stringify(activeRefusals(list, Date.now())));
 const bars = new Map();
 const anyNominated = () => !!session && session.people().some(p => p.nominated && !p.blocked);
 const fmtTime = s => s < 60 ? Math.max(1, Math.round(s)) + ' s' : Math.round(s / 60) + ' min';
 $('#shareBtn').hidden = !platform.share;
 $('#shareBtn').onclick = async () => {
-  if (mode === 'share'){ $('#sharePanel').hidden = !$('#sharePanel').hidden; return; }
+  if (mode === 'share'){
+    // Scrolled away: bring the panel back into view rather than hiding it.
+    const p = $('#sharePanel');
+    if (!p.hidden && p.getBoundingClientRect().bottom <= $('header').offsetHeight) scrollTo({top:0, behavior:'smooth'});
+    else p.hidden = !p.hidden;
+    updateShareUp();
+    return;
+  }
   if (mode === 'export'){ notify('Finish or cancel the export first.'); return; }
   const name = loadSettings().name.trim();
   if (!name){ openSettings(); $('#setHint').hidden = false; return; }
@@ -817,11 +852,13 @@ $('#shareBtn').onclick = async () => {
     if (!session){
       const identity = await deviceIdentity(platform.identityStore);
       session = createShareSession({transport:platform.share, identity, name, appVersion:APP_VERSION, platform:platform.kind,
-        liveItems:() => liveItems(data), onEvent:onShareEvent});
+        liveItems:() => liveItems(data), isRefused:fp => isRefused(loadRefused(), fp, Date.now()), onEvent:onShareEvent});
+      await session.setVisible(localStorage.getItem(INVISIBLE_KEY) !== '1');
     }
     await session.start();
   } catch(e){ notify('Could not start sharing: ' + e.message); return; }
   mode = 'share';
+  document.body.classList.add('sharing');
   awake('share', true);
   $('#shareBtn').setAttribute('aria-pressed', 'true');
   $('#sharePanel').hidden = false;
@@ -831,9 +868,11 @@ $('#shareBtn').onclick = async () => {
 async function stopShare(){
   if (mode !== 'share') return;
   mode = null;
+  document.body.classList.remove('sharing');
   awake('share', false);
   $('#shareBtn').setAttribute('aria-pressed', 'false');
   $('#sharePanel').hidden = true;
+  updateShareUp();
   await session.stopSharing();
   render();
 }
@@ -856,10 +895,32 @@ async function renderSharePanel(){
         return h('button', {class:'chip' + (l.link === active ? ' on' : ''), type:'button', 'aria-pressed':String(l.link === active), onclick:() => { session.chooseLink(p.fp, l.link); renderSharePanel(); }}, LINK_TEXT[k] || k);
       }), h('span', {class:'hint'}, 'Whole library about ' + fmtTime(session.estimate(p.fp, libBytes)))));
   }) : [h('p', {class:'hint'}, 'Looking for people nearby with Share on\u2026')]));
+  $('#shareHidden').checked = !session.visible();
+  const refused = activeRefusals(loadRefused(), Date.now());
+  $('#shareRefused').replaceChildren(...refused.map(r => h('div', {class:'refused'},
+    h('span', {class:'hint'}, 'Refused: ' + r.label + ' until ' + new Date(r.until).toLocaleString([], {dateStyle:'short', timeStyle:'short'})),
+    h('button', {class:'btn small', type:'button', onclick:() => { saveRefused(removeRefusal(loadRefused(), r.fp)); renderSharePanel(); }}, 'Undo'))));
+  updateShareUp();
   const links = await platform.share.links();
   const off = Object.entries(links).filter(([, v]) => !v.ok).map(([k, v]) => LINK_TEXT[k] + ': ' + v.reason);
   $('#shareLinks').textContent = off.length ? 'Unavailable: ' + off.join('. ') : '';
 }
+$('#shareAll').onclick = () => sendNotes(shownItems());
+$('#shareHidden').onchange = async e => {
+  const hidden = e.target.checked;
+  localStorage.setItem(INVISIBLE_KEY, hidden ? '1' : '0');
+  if (hidden) notify('PC Bluetooth sharing will not work when invisible.');
+  await session.setVisible(!hidden);
+  renderSharePanel();
+};
+// The panel scrolls away with the notes; while it's out of sight an arrow under the header points back up to it.
+function updateShareUp(){
+  const p = $('#sharePanel');
+  $('#shareUp').hidden = mode !== 'share' || p.hidden || p.getBoundingClientRect().bottom > $('header').offsetHeight;
+}
+addEventListener('scroll', updateShareUp, {passive:true});
+$('#shareUp').onclick = () => scrollTo({top:0, behavior:'smooth'});
+
 function sendNotes(items){
   if (!items.length){ notify('Nothing to send.'); return; }
   session.send(items, tagColourMap(data));
@@ -899,6 +960,26 @@ const answerOffer = yes => { const e = offerQueue.shift(); $('#acceptDlg').close
 $('#acceptYes').onclick = () => answerOffer(true);
 $('#acceptNo').onclick = () => answerOffer(false);
 $('#acceptDlg').addEventListener('cancel', e => e.preventDefault());
+// Refusing turns away this person (by device key, so a new name doesn't help) and anything else they have waiting.
+$('#acceptRefuse').onclick = () => {
+  $('#refuseMsg').textContent = 'Are you sure you want to refuse ' + offerQueue[0].from + ' for:';
+  $('#acceptDlg').close();
+  $('#refuseDlg').showModal();
+};
+$('#refuseCancel').onclick = () => { $('#refuseDlg').close(); nextOffer(); };
+// Closed any way but a choice (Cancel, Escape, back): the offer is still waiting, so ask again.
+$('#refuseDlg').addEventListener('close', () => nextOffer());
+$('#refuseDlg .stack').addEventListener('click', e => {
+  const period = e.target.dataset && e.target.dataset.period;
+  if (!period) return;
+  const {fp, from} = offerQueue[0];
+  saveRefused(addRefusal(loadRefused(), fp, from, period, Date.now()));
+  $('#refuseDlg').close();
+  offerQueue.filter(o => o.fp === fp).forEach(o => session.respond(o.transferId, false));
+  offerQueue = offerQueue.filter(o => o.fp !== fp);
+  renderSharePanel();
+  nextOffer();
+});
 async function onShareEvent(e){
   if (e.type === 'people'){ renderSharePanel(); render(); }
   else if (e.type === 'offer'){ offerQueue.push(e); nextOffer(); }
@@ -972,7 +1053,7 @@ platform.onBack(async () => {
   const open = [...document.querySelectorAll('dialog[open]')].sort((a, b) => (+a.dataset.openedAt || 0) - (+b.dataset.openedAt || 0));
   if (open.length) open[open.length - 1].close();
   else if ($('#side').classList.contains('open')) $('#side').classList.remove('open');
-  else if (!$('#sharePanel').hidden) $('#sharePanel').hidden = true;
+  else if (!$('#sharePanel').hidden){ $('#sharePanel').hidden = true; updateShareUp(); }
   else { await saver.flush(); platform.exit(); }
 });
 

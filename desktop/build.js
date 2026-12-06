@@ -23,7 +23,7 @@ if (!process.argv.includes('--copy-only')){
       directories: {output: 'dist', buildResources: 'build'},
       win: {target: 'nsis', icon: 'build/icon.png'},
       nsis: {oneClick: false, perMachine: false, createDesktopShortcut: true, createStartMenuShortcut: true},
-      artifactName: 'Organiser-Setup-${version}.${ext}',
+      artifactName: 'Organiser-Windows-installer-${version}.${ext}',
       publish: null
     }
   });
