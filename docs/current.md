@@ -29,6 +29,17 @@ A tag-based notes organiser (first use: Kung Fu syllabus): an Android app (Capac
 - [ ] Review: Approve all overwrite list, Replace mine, Rename, View mine, new-tag colours notice.
 
 ## Known minor issues (deferred)
+- v2.0.0 sharing (from the final review, deferred):
+  - Changing your name reaches sharing only after restarting the app.
+  - Opening the APK installer pauses the app and stops sharing.
+  - One session key for both directions, with no sequence number (a man in the middle could replay messages).
+  - The 3-letter code can be ground deliberately; a lookalike name plus code still fools a person.
+  - An import finishing while a transfer arrives can drop the arriving notes (narrow window).
+  - Unguarded `splice(indexOf)` in `app.js` (review delete) and `review.js` approve-replace.
+  - A failed Wi-Fi start on the PC leaves it undiscoverable until restart.
+  - The update prompt repeats on every new connection from a newer peer.
+  - A merge import can bring in duplicate titles from inside the file (the duplicates notice shows them).
+  - A copied advert can knock the real person's Wi-Fi link out of the list for that session (no notes reach the copier).
 - Camera photos leave full-size JPEGs in the app's Pictures folder.
 - Failed saves retry only on the next edit or pause.
 
